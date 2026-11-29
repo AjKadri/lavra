@@ -59,7 +59,8 @@ async function publish(card: string) {
   run('git', ['add', '-A'], dir);
   if (run('git', ['status', '--porcelain'], dir)) {
     run('git', ['commit', '-m', `chore: publish agent card ${hash.slice(0, 12)}`], dir);
-    run('git', ['push', 'origin', 'HEAD'], dir);
+    // Use the gh login for this push, so git never stops to prompt for a password.
+    run('git', ['-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential', 'push', 'origin', 'HEAD'], dir);
   }
   const branch = run('git', ['rev-parse', '--abbrev-ref', 'HEAD'], dir);
   try { gh('api', `repos/${login}/${REPO}/pages`); }
