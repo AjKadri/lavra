@@ -3,7 +3,7 @@ import { ECDH } from 'node:crypto';
 import { ContractAddress, ReceiveName } from '@concordium/web-sdk';
 import { ConcordiumGRPCNodeClient, credentials } from '@concordium/web-sdk/nodejs';
 import { keccak256, getAddress } from 'viem';
-import { CIS8, GRPC, TIMEOUT_MS } from './config.ts';
+import { CIS8, GENESIS_HASH, GRPC, TIMEOUT_MS } from './config.ts';
 import { Unavailable } from './errors.ts';
 import { Reader } from './history.ts';
 import type { ExternalKey } from './types.ts';
@@ -22,6 +22,10 @@ export function decodeView(buf: Buffer): Registration[] {
     const status = r.u8() === 0 ? 'Active' : 'Revoked';
     out.push({ owner, key, proofScheme, status, updatedAt: r.timestamp() });
   }
+  // After the entries: the chain's genesis hash and the optional admin account.
+  const genesis = r.take(32).toString('hex');
+  if (genesis !== GENESIS_HASH) throw new Error(`view is for another chain (genesis ${genesis.slice(0, 16)}…)`);
+  r.option(() => r.account());
   r.end();
   return out;
 }

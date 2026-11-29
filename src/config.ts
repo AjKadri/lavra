@@ -6,7 +6,8 @@ export const INDEXER_URL = 'https://agent-registry-indexer.concordium.com';
 export const GRPC = { host: 'grpc.testnet.concordium.com', port: 20000 };
 export const CIS8004 = { index: 12802, subindex: 0 };
 export const CIS8 = { index: 12801, subindex: 0 };
-export const CAIP2 = 'ccd:4221332d34e1694168c2a0c0b3fd0f27';
+export const GENESIS_HASH = '4221332d34e1694168c2a0c0b3fd0f273809612cb13d000d5c2e00e85f50f796';
+export const CAIP2 = `ccd:${GENESIS_HASH.slice(0, 32)}`;
 export const MCP_CACHE_TTL_MS = Number(process.env.LAVRA_CACHE_TTL_MS ?? 30_000);
 export const TIMEOUT_MS = Number(process.env.LAVRA_TIMEOUT_MS ?? 15_000);
 
