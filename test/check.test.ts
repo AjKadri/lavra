@@ -1,0 +1,163 @@
+// Offline tests with mocked dependencies: every branch, especially "outage => unknown, never pass".
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { checkAgent, type Deps } from '../src/check.ts';
+import { createCardFetcher, isPublicAddress, type CardFetch } from '../src/card.ts';
+import { createMcp } from '../src/mcp.ts';
+import { Unavailable, BadInput } from '../src/errors.ts';
+import type { AgentRecord } from '../src/types.ts';
+
+const bytes = Buffer.from('{"name":"mock"}');
+const sha = createHash('sha256').update(bytes).digest('hex');
+const ok: CardFetch = { kind: 'ok', status: 200, bytes, sha256: sha };
+const agent: AgentRecord = { token_id: '7', token_address: 'AAAAAAAAAAAAAAAAAAAAA', owner_account: 'owner', status: 'Active', agent_uri: 'https://example.com/c.json', metadata_hash_hex: sha };
+const badge = {
+  token_address: agent.token_address, card_sha256: sha, issues: [], network: 'testnet',
+  checks: { card_fetched: true, badge_present: true, badge_well_formed: true, token_address_matches: true, owner_matches: true, contracts_match: true },
+};
+const KEY = { namespace: 'eip155:84532', key_type: 'secp256k1-compressed', public_key_hex: '030cd12f624d209bca07b269c468bee35e3795de4171f16f7fb2f8e66004c43edd' };
+const EVM = '0xc432253393c5DD8DE7912B91a91F1538b0b2a86a';
+
+interface Mock { agent?: AgentRecord | null; card?: CardFetch; badge?: any; down?: string[]; bindingNs?: string[]; bindingOwner?: string; held?: bigint; baseAgent?: { owner: string; wallet: string | null } | null }
+function deps(m: Mock = {}): Deps {
+  const down = (name: string) => { if (m.down?.includes(name)) throw new Unavailable(name, 'mocked outage'); };
+  const record = m.agent === undefined ? agent : m.agent;
+  return {
+    mcp: async (tool) => {
+      down('mcp'); down(tool);
+      if (tool === 'agent_of') return record;
+      if (tool === 'check_badge') return m.badge ?? badge;
+      if (tool === 'parse_token_address') return { contract_index: 12802, contract_subindex: 0, token_id_u64: 7 };
+      if (tool === 'agents_by_owner') return { agents: [{ token_id: 7 }] };
+      if (tool === 'agent_by_external_reference') return { ...record, owner_account: agent.owner_account };
+      throw new Error(`unmocked ${tool}`);
+    },
+    fetchCard: async () => (m.down?.includes('card') ? { kind: 'unavailable', reason: 'card URL timed out (mocked)' } : m.card ?? ok),
+    registrations: async () => { down('cis8'); return (m.bindingNs ?? ['eip155:84532']).map((ns) => ({ owner: m.bindingOwner ?? agent.owner_account, key: { ...KEY, namespace: ns }, proofScheme: 'x', status: 'Active' as const, updatedAt: '' })); },
+    evm: {
+      balanceOf: async () => { down('base'); return m.held ?? 1n; },
+      agent: async () => { down('base'); return m.baseAgent === undefined ? { owner: EVM, wallet: null } : m.baseAgent; },
+    },
+  };
+}
+const result = (r: Awaited<ReturnType<typeof checkAgent>>, id: string) => r.checks.find((c) => c.id === id)?.result;
+
+test('healthy agent passes all three checks', async () => {
+  const r = await checkAgent('7', deps());
+  assert.equal(r.verdict, 'pass');
+  assert.deepEqual(r.checks.map((c) => c.result), ['pass', 'pass', 'pass']);
+});
+
+for (const [name, mock] of [
+  ['registry MCP down', { down: ['mcp'] }],
+  ['agent_of down', { down: ['agent_of'] }],
+  ['badge verifier down', { down: ['check_badge'] }],
+  ['card URL timing out', { down: ['card'] }],
+  ['card changed between fetches', { badge: { ...badge, card_sha256: 'ff'.repeat(32) } }],
+  ['verifier could not fetch the card', { badge: { ...badge, checks: { ...badge.checks, card_fetched: false } } }],
+  ['verifier answered about another token', { badge: { ...badge, token_address: 'BBBBBBBBBBBBBBBBBBBBB' } }],
+] as [string, Mock][]) {
+  test(`outage: ${name} -> unknown, never pass`, async () => {
+    const r = await checkAgent('7', deps(mock));
+    assert.equal(r.verdict, 'unknown', JSON.stringify(r.checks));
+  });
+}
+
+test('outage: indexer down while resolving an account -> unknown', async () => {
+  const r = await checkAgent(`did:ccd:testnet:acc:${'3'.repeat(50)}`, deps({ down: ['agents_by_owner'] }));
+  assert.equal(r.verdict, 'unknown');
+});
+test('outage: token address parser down -> unknown', async () => {
+  assert.equal((await checkAgent(agent.token_address, deps({ down: ['parse_token_address'] }))).verdict, 'unknown');
+});
+test('outage: CIS-8 read down -> unknown', async () => {
+  assert.equal((await checkAgent(EVM, deps({ down: ['cis8'] }))).verdict, 'unknown');
+});
+test('outage: Base RPC down -> unknown', async () => {
+  const r = await checkAgent(EVM, deps({ down: ['base'] }));
+  assert.equal(r.verdict, 'unknown');
+  assert.equal(result(r, 'base_agent_ownership'), 'unknown');
+});
+test('a proven failure stays a failure even if something else is down', async () => {
+  const r = await checkAgent('7', deps({ agent: { ...agent, status: 'Revoked' }, down: ['card'] }));
+  assert.equal(r.verdict, 'fail');
+});
+
+test('revoked, mismatch, missing card, no hash anchored, no agent_uri are all failures with distinct results', async () => {
+  assert.equal(result(await checkAgent('7', deps({ agent: { ...agent, status: 'Revoked' } })), 'active'), 'fail');
+  const mismatch = await checkAgent('7', deps({ agent: { ...agent, metadata_hash_hex: '00'.repeat(32) } }));
+  assert.equal(result(mismatch, 'card_integrity'), 'fail');
+  assert.match(mismatch.checks.at(-1)!.reason, /mismatch/);
+  const missing = await checkAgent('7', deps({ card: { kind: 'missing', reason: 'card URL returned HTTP 404' } }));
+  assert.equal(missing.verdict, 'fail');
+  assert.match(missing.checks.at(-1)!.reason, /404/);
+  const unanchored = await checkAgent('7', deps({ agent: { ...agent, metadata_hash_hex: null } }));
+  assert.equal(result(unanchored, 'card_integrity'), 'not_anchored');
+  assert.equal(unanchored.verdict, 'fail');
+  assert.equal((await checkAgent('7', deps({ agent: { ...agent, agent_uri: null, metadata_hash_hex: null } }))).verdict, 'fail');
+  assert.equal((await checkAgent('7', deps({ agent: null }))).verdict, 'fail');
+});
+
+test('a copied badge (card carries another agent’s token address) fails', async () => {
+  const copied = { ...badge, checks: { ...badge.checks, token_address_matches: false }, issues: [{ severity: 'error', field: 'tokenAddress', message: 'badge short form does not match the on-chain token address', actual: 'BBBBBBBBBBBBBBBBBBBBB' }] };
+  const r = await checkAgent('7', deps({ badge: copied }));
+  assert.equal(r.verdict, 'fail');
+  assert.equal(result(r, 'verified_owner'), 'fail');
+  assert.equal(result(r, 'card_integrity'), 'pass');
+});
+
+test('EVM: full match, weaker match, ownership by wallet, and the failing cases', async () => {
+  const full = await checkAgent(EVM, deps());
+  assert.equal(full.verdict, 'pass');
+  assert.equal(full.crossChain!.matchLevel, 'full');
+  const weaker = await checkAgent(EVM, deps({ bindingNs: ['eip155:1'] }));
+  assert.equal(weaker.crossChain!.matchLevel, 'weaker');
+  assert.equal(weaker.verdict, 'pass', 'a weaker match is reported, not a fail');
+  assert.equal((await checkAgent(EVM, deps({ baseAgent: { owner: '0x' + '1'.repeat(40), wallet: EVM } }), { baseAgentId: '5' })).verdict, 'pass');
+  assert.equal((await checkAgent(EVM, deps({ baseAgent: { owner: '0x' + '1'.repeat(40), wallet: null } }), { baseAgentId: '5' })).verdict, 'fail');
+  assert.equal((await checkAgent(EVM, deps({ baseAgent: null }), { baseAgentId: '5' })).verdict, 'fail');
+  assert.equal((await checkAgent(EVM, deps({ held: 0n }))).verdict, 'unknown', 'CIS-8 alone never passes');
+  assert.equal((await checkAgent(EVM, deps({ bindingNs: [] }))).verdict, 'fail');
+  assert.equal((await checkAgent(EVM, deps({ bindingOwner: 'someone-else' }))).verdict, 'fail', 'agent and binding must share an owner');
+});
+
+test('bad input and wrong networks are rejected', async () => {
+  for (const bad of ['', 'hello!', 'did:ccd:mainnet:acc:' + '3'.repeat(50), 'ccd:9dd9ca4d19e9393877d2c44b70f89acb/cis-2:Mf22soLh1NuZYFgBK8iSs']) {
+    await assert.rejects(checkAgent(bad, deps()), BadInput, bad);
+  }
+});
+
+test('MCP client refuses calls without an explicit testnet network, and replies for another network', async () => {
+  let calls = 0;
+  const reply = (network: string) => async () => { calls++; return Response.json({ result: { content: [{ text: JSON.stringify({ network }) }] } }); };
+  const mcp = createMcp({ fetchImpl: reply('testnet') });
+  await assert.rejects(mcp('agent_of', { token_id: '1' }), /must be passed explicitly/);
+  await assert.rejects(mcp('agent_of', { token_id: '1', network: 'mainnet' }), /must be passed explicitly/);
+  assert.equal(calls, 0);
+  await mcp('agent_of', { token_id: '1', network: 'testnet' });
+  await mcp('agent_of', { token_id: '1', network: 'testnet' });
+  assert.equal(calls, 1, 'second read is served from the short-TTL cache');
+  await assert.rejects(createMcp({ fetchImpl: reply('mainnet') })('agent_of', { network: 'testnet' }), /answered for mainnet/);
+});
+
+test('MCP cache expires and never stores failures', async () => {
+  let calls = 0, clock = 0, fail = true;
+  const mcp = createMcp({ ttlMs: 100, now: () => clock, fetchImpl: async () => { calls++; return fail ? new Response('x', { status: 429 }) : Response.json({ result: { content: [{ text: '1' }] } }); } });
+  const call = () => mcp('is_active', { network: 'testnet' });
+  await assert.rejects(call(), Unavailable);
+  fail = false;
+  await call(); await call();
+  assert.equal(calls, 2);
+  clock = 101; await call();
+  assert.equal(calls, 3);
+});
+
+test('card fetcher never reaches private addresses', async () => {
+  for (const ip of ['127.0.0.1', '10.1.2.3', '192.168.1.1', '100.120.140.87', '169.254.169.254', '::1', 'fd00::1', '::ffff:127.0.0.1']) assert.equal(isPublicAddress(ip), false, ip);
+  assert.equal(isPublicAddress('93.184.216.34'), true);
+  const fetchCard = createCardFetcher({ timeoutMs: 3000 });
+  for (const url of ['http://127.0.0.1:9/x', 'http://localhost:9/x', 'http://[::1]:9/x', 'file:///etc/passwd', 'not a url']) {
+    assert.equal((await fetchCard(url)).kind, 'missing', url);
+  }
+});
