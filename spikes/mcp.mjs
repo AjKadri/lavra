@@ -10,7 +10,7 @@ export async function call(name, args = {}) {
   if (j.result.isError) throw new Error(text);
   try { return JSON.parse(text); } catch { return text; }
 }
-if (process.argv[1].endsWith('mcp.mjs')) {
+if (process.argv[1]?.endsWith('mcp.mjs')) {
   const [, , name, args] = process.argv;
   console.log(JSON.stringify(await call(name, args ? JSON.parse(args) : {}), null, 2));
 }
