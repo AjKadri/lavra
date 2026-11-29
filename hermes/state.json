@@ -1,0 +1,16 @@
+{
+  "network": "testnet",
+  "owner": "4JbM64hsmyB6nZMWXxT6b5QJu1j564wH5u66WS4zU5P38Pe5Nh",
+  "preMint": {
+    "url": "https://ajkadri.github.io/lavra-cards/hermes/cards/7f9e5a271064a0c9664eb5000b69fe2a730cd8e75d6c2cd87b9f65ffe25260b7.json",
+    "sha256": "7f9e5a271064a0c9664eb5000b69fe2a730cd8e75d6c2cd87b9f65ffe25260b7"
+  },
+  "registerTx": "5c40a3797554f19e15bd90e1ee2be6d76020e1ca111287d83013d8f30d3e2069",
+  "tokenId": 1570,
+  "tokenAddress": "JyP9UXe41HSUESPJ4Lchx",
+  "badgeCard": {
+    "url": "https://ajkadri.github.io/lavra-cards/hermes/cards/1c7f3c8f7d938b5ef41fd65b00fabb8fe753b3a2671f971f6de852bcb07f6dd3.json",
+    "sha256": "1c7f3c8f7d938b5ef41fd65b00fabb8fe753b3a2671f971f6de852bcb07f6dd3"
+  },
+  "setUriTx": "458f27f925f07097810e63bc502d02521dc0f0f180fd176fa5547f455c12c0f2"
+}
