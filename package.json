@@ -1,0 +1,30 @@
+{
+  "name": "lavra",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A trust check AI agents run before they pay each other.",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "lavra": "./bin/lavra.js"
+  },
+  "scripts": {
+    "start": "node src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.ts",
+    "test:acceptance": "node --test --test-concurrency=1 test/acceptance/*.test.ts"
+  },
+  "dependencies": {
+    "@concordium/web-sdk": "^12.1.0",
+    "@noble/curves": "^2.4.0",
+    "express": "^5.3.0",
+    "viem": "^2.58.8"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^24.19.4",
+    "typescript": "^7.0.2"
+  }
+}
