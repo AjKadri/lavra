@@ -14,7 +14,8 @@ export async function send(role, built) {
     receiveName: ReceiveName.fromString(built.receive_name),
     message: Parameter.fromHexString(built.parameter_hex),
   }, Energy.create(BigInt(built.suggested_energy ?? 30000)))
-    .addMetadata({ sender: AccountAddress.fromBase58(a.address), nonce });
+    .addMetadata({ sender: AccountAddress.fromBase58(a.address), nonce })
+    .build();
   const hash = String(await client.sendTransaction(await Transaction.signAndFinalize(tx, a.signer)));
   const status = await finalized(hash);
   const summary = status.outcome.summary;
