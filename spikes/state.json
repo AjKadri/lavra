@@ -1,0 +1,26 @@
+{
+  "versions": [
+    {
+      "label": "register (pre-mint card)",
+      "url": "https://gist.githubusercontent.com/AjKadri/bd4b959b1fffcecf9d780e2dc9d7698f/raw/e8fdfccfe71479bcb10d9d61c0cd588b5245272e/agent-card.json",
+      "sha256": "7155b32f1c619afe4b2d73b9e62e889912634f5757d25daeec16066bfb84f023",
+      "tx": "76f81f766cc2214f8f7c35207c913093875171d5cc7630b73b62a4edf885e6bf"
+    },
+    {
+      "label": "badge card",
+      "url": "https://gist.githubusercontent.com/AjKadri/bd4b959b1fffcecf9d780e2dc9d7698f/raw/acdab8f0fafd0b25176813de1ccf2edcac6e64ac/agent-card.json",
+      "sha256": "3ce743f98b8966b07cc1149ab8e0073cf9ff74b9324fb8ff7fe0d2b0c15dbf02",
+      "tx": "dd5dcf0ebbb79fdb71477979f532fd7db8c193262d6c79a50aa9c554ee45e90e"
+    },
+    {
+      "label": "updated card",
+      "url": "https://gist.githubusercontent.com/AjKadri/bd4b959b1fffcecf9d780e2dc9d7698f/raw/1e9d661c9967f20fbc18b53f992936277f411be7/agent-card.json",
+      "sha256": "5dfa125f524e1339749d860ac11cf89ccefddec220169aa118ea2ab54aa676f7",
+      "tx": "3721eb49efc27611da470b2a9a8bf6e25a6425b3b68f74596bb6470e9c8940ec"
+    }
+  ],
+  "gist": "bd4b959b1fffcecf9d780e2dc9d7698f",
+  "stableUrl": "https://gist.githubusercontent.com/AjKadri/bd4b959b1fffcecf9d780e2dc9d7698f/raw/agent-card.json",
+  "tokenId": 1566,
+  "tokenAddress": "JyP9UTG8HBSkuwSCgsUGy"
+}

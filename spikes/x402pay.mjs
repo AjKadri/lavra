@@ -11,6 +11,8 @@ const amount = '1000000'; // 1 testnet CCD
 const facilitator = new x402Facilitator().register(network, new FacilitatorScheme({
   signer: toConcordiumFacilitatorSigner(sponsor.address, env.SPONSOR_PRIVATE_KEY, { host: 'grpc.testnet.concordium.com', port: 20000, useTls: true }) }));
 const client = new x402Client().register(network, new ClientScheme({ accountAddress: payer.accountAddress, signer: payer.signer }));
+// x402 client spend controls reject native CCD unless listed; allow it on testnet only, capped at this price.
+client.setSpendControls({ allowedAssets: [{ network, asset: 'CCD', maxAmountPerPayment: amount }] });
 const requirements = { scheme: 'exact', network, asset: 'CCD', amount, payTo: payee.address, maxTimeoutSeconds: 300, extra: { feePayer: sponsor.address } };
 const balances = async () => ({ payer: await balance(payer.address), sponsor: await balance(sponsor.address), payee: await balance(payee.address) });
 
