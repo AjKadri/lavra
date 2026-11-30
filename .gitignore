@@ -6,3 +6,4 @@ node_modules
 *.export
 keys/
 data/
+.claude/
