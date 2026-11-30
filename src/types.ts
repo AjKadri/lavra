@@ -6,7 +6,7 @@ export type Verdict = 'pass' | 'pass-with-warnings' | 'fail' | 'unknown';
 export type CheckResult = 'pass' | 'warning' | 'fail' | 'unknown' | 'not_anchored';
 
 export interface Check {
-  id: 'agent_exists' | 'verified_owner' | 'active' | 'card_integrity' | 'resolution' | 'cis8_binding' | 'base_agent_ownership' | 'payment_destination';
+  id: 'agent_exists' | 'verified_owner' | 'active' | 'card_integrity' | 'resolution' | 'cis8_binding' | 'base_agent_ownership' | 'payment_destination' | 'second_opinion';
   result: CheckResult;
   reason: string;
   evidence: string | null;
@@ -35,7 +35,7 @@ export interface Report {
   checkedAt: string;
   network: 'testnet';
   input: string;
-  agent?: { tokenId: string; tokenAddress: string; owner: string };
+  agent?: { tokenId: string; tokenAddress: string; owner: string; wallet: string | null; cardSha256: string | null };
   crossChain?: CrossChain;
 }
 

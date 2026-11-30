@@ -4,6 +4,8 @@ import { createEvmRegistry, type EvmRegistry } from './base.ts';
 import { activeCheck, badgeCheck, cardCheck, paymentCheck, verdictOf } from './checks.ts';
 import { CIS8, CIS8004, EVM_CHAINS, explorer, INDEXER_URL, NETWORK } from './config.ts';
 import { BadInput, Unavailable } from './errors.ts';
+import type { SecondOpinion } from './second-opinion.ts';
+import { VET402 } from './second-opinion.ts';
 import { createMcp, type McpCall } from './mcp.ts';
 import { type AgentRef, parseRef } from './refs.ts';
 import type { AgentRecord, Check, CrossChain, Report } from './types.ts';
@@ -13,6 +15,8 @@ export interface Deps {
   fetchCard: FetchCard;
   registrations: ListRegistrations;
   evm: EvmRegistry;
+  /** Optional: it spends money, so it exists only when configured. */
+  secondOpinion?: SecondOpinion;
 }
 
 /** `fresh` skips the registry cache: use it for the re-check right before money moves. */
@@ -28,6 +32,8 @@ export interface CheckOptions {
   chainId?: number;
   /** The account the caller is about to pay. Adds the payment destination check. */
   payTo?: string;
+  /** Buy vet402's verdict on this seller and include it. */
+  secondOpinion?: boolean;
 }
 
 const ACCOUNT = /^[1-9A-HJ-NP-Za-km-z]{50}$/;
@@ -51,7 +57,18 @@ export async function checkAgent(input: string, deps: Deps, options: CheckOption
     // A failure already proven stays a failure; nothing can become a pass.
     report.verdict = verdictOf(report.checks) === 'fail' ? 'fail' : 'unknown';
   }
+  if (options.secondOpinion) await addSecondOpinion(deps, report);
   return report;
+}
+
+/** Bought only for an agent that would otherwise be approved: no point paying to hear about a refused one. */
+async function addSecondOpinion(deps: Deps, report: Report): Promise<void> {
+  if (!report.agent || report.agent.tokenId === VET402.agentId) return;
+  if (report.verdict !== 'pass' && report.verdict !== 'pass-with-warnings') return;
+  report.checks.push(deps.secondOpinion
+    ? await deps.secondOpinion(report.agent.owner)
+    : { id: 'second_opinion', result: 'unknown', reason: 'a second opinion was requested but this checker is not configured to buy one', evidence: null });
+  report.verdict = verdictOf(report.checks);
 }
 
 async function resolveTokenId(ref: Exclude<AgentRef, { kind: 'evm' }>, deps: Deps, report: Report): Promise<string | null> {
@@ -97,11 +114,12 @@ async function checkToken(tokenId: string, deps: Deps, report: Report, payTo?: s
     report.checks.push({ id: 'agent_exists', result: 'fail', reason: `no agent with token id ${tokenId} in the testnet CIS-8004 registry`, evidence: explorer.registry });
     return null;
   }
-  report.agent = { tokenId, tokenAddress: agent.token_address, owner: agent.owner_account };
+  report.agent = { tokenId, tokenAddress: agent.token_address, owner: agent.owner_account, wallet: agent.agent_wallet ?? null, cardSha256: null };
   const status = activeCheck(agent);
   status.evidence = `${INDEXER_URL}/agents/${tokenId}/history?network=${NETWORK}`;
 
   const card: CardFetch | null = agent.agent_uri ? await deps.fetchCard(agent.agent_uri) : null;
+  if (card?.kind === 'ok') report.agent.cardSha256 = card.sha256;
   let badge: any = null;
   let badgeError: string | null = null;
   if (card?.kind === 'ok') {
