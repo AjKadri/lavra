@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import type { Deps } from '../src/check.ts';
-import { createApp } from '../src/server.ts';
+import { createApp, defaultPerMinute } from '../src/server.ts';
 import type { AgentRecord } from '../src/types.ts';
 
 const agent: AgentRecord = { token_id: '7', token_address: 'AAAAAAAAAAAAAAAAAAAAA', owner_account: 'owner', status: 'Active', agent_uri: null, metadata_hash_hex: null };
@@ -31,4 +31,10 @@ test('anonymous callers are limited per minute; the token holder is not', async 
     assert.equal(await status({ authorization: 'Bearer secret-token' }), 200);
     assert.equal(await status({ authorization: 'Bearer wrong-token!' }), 429);
   } finally { s.close(); }
+});
+
+test('a local checker is not limited, so a reviewer sweep of dozens of agents is not refused; a hosted one is', () => {
+  assert.equal(defaultPerMinute('127.0.0.1'), 0);
+  assert.equal(defaultPerMinute('0.0.0.0'), 30);
+  assert.equal(defaultPerMinute('0.0.0.0', '5'), 5);
 });

@@ -15,6 +15,10 @@ export interface ServerOptions {
 
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
+/** A public address is limited; a loopback one serves only this machine, which checks many agents at once. */
+export const defaultPerMinute = (host: string, configured?: string) =>
+  configured !== undefined ? Number(configured) : ['127.0.0.1', 'localhost', '::1'].includes(host) ? 0 : 30;
+
 export function createApp(deps: Deps = liveDeps(), freshDeps: () => Deps = () => liveDeps({ fresh: true }), { buyToken, perMinute = 0 }: ServerOptions = {}) {
   const app = express();
   app.disable('x-powered-by');
@@ -51,6 +55,6 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const host = process.env.HOST ?? '127.0.0.1';
   const secondOpinion = liveSecondOpinion();
   const buyToken = process.env.LAVRA_BUY_TOKEN || undefined;
-  createApp({ ...liveDeps(), secondOpinion }, () => ({ ...liveDeps({ fresh: true }), secondOpinion }), { buyToken, perMinute: Number(process.env.LAVRA_RATE_PER_MINUTE ?? 30) })
+  createApp({ ...liveDeps(), secondOpinion }, () => ({ ...liveDeps({ fresh: true }), secondOpinion }), { buyToken, perMinute: defaultPerMinute(host, process.env.LAVRA_RATE_PER_MINUTE) })
     .listen(port, host, () => console.log(`lavra checker (${NETWORK}) on http://${host}:${port}${buyToken && process.env.CHECKER_OWNER_PRIVATE_KEY ? ', may buy vet402 verdicts for token holders' : ', never spends'}`));
 }
