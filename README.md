@@ -1,0 +1,65 @@
+# Lavra
+
+**A trust check AI agents run before they pay each other.**
+
+Give it an agent on the Concordium testnet registry and it answers `pass`, `pass-with-warnings`, `fail` or `unknown`, with a reason and an evidence link for each check.
+
+Built by AJ Sidemen for the Concordium Trusted Agents Hackathon. **Testnet only.**
+
+## What it checks
+
+| Check | Fails or warns when |
+|---|---|
+| `verified_owner` | the card has no valid Concordium Badge, or carries another agent's badge |
+| `active` | the agent is revoked |
+| `card_integrity` | the served card's SHA-256 differs from the on-chain hash, the card is gone, or no hash is anchored |
+| `payment_destination` | (warning) `payTo` is not the agent's registered wallet |
+| `second_opinion` | (on request) what [vet402](https://vet402-concordium.fly.dev) has on this seller, credited to vet402 |
+| `cis8_binding`, `base_agent_ownership` | (EVM address input) no Concordium owner is linked to the key, or the key does not control the Base agent |
+
+A dependency that is down or slow gives `unknown`, never `pass`.
+
+## Run it
+
+Needs Node 24+.
+
+```bash
+npm install
+npm start                                   # http://127.0.0.1:8787
+curl http://127.0.0.1:8787/check/1566
+node bin/lavra.js check 1486                # a card that no longer matches its on-chain hash
+```
+
+Input can be a token id, token address, `did:ccd:testnet:acc:…`, account, or an EVM address.
+Options: `payTo=<account>`, `secondOpinion=1`, `fresh=1`, `baseAgent=<id>`.
+CLI exit codes: 0 pass, 3 pass with warnings, 1 fail, 2 unknown, 64 bad input.
+
+```bash
+npm test                  # offline
+npm run test:acceptance   # live testnet; these assert on real agents, whose owners can change them
+```
+
+## Layout
+
+- `src/` checker library, REST API and CLI; `src/x402/` a paid endpoint with our own facilitator
+- `hermes-pay/` how our agent pays: check, capped decision, re-check, pay, receipt. Published on its own as [lavra-hermes-pay](https://github.com/AjKadri/lavra-hermes-pay)
+- `hermes/`, `scripts/` the registration of our agent's public profile
+- `spikes/` throwaway experiments from the first day, kept as a record
+- `Dockerfile`, `render.yaml` hosting
+
+## On testnet so far
+
+- [x402 payment over HTTP](https://ccdexplorer.io/testnet/transaction/36f5ddfcd12f6c688a6284683aaecb35ee9eb615cdd4ae45808cc0bef74d1db3) through our own facilitator, retried without a second charge
+- Our Hermes public profile is agent 1570: [registration](https://ccdexplorer.io/testnet/transaction/5c40a3797554f19e15bd90e1ee2be6d76020e1ca111287d83013d8f30d3e2069), [badge card anchored](https://ccdexplorer.io/testnet/transaction/458f27f925f07097810e63bc502d02521dc0f0f180fd176fa5547f455c12c0f2)
+
+Not done yet: a hosted instance, a payment to an outside seller, change tracking over time, a paid tier.
+
+## Limits
+
+- It judges public surfaces: registry, badge, card. It cannot see what an agent does inside.
+- A `pass` is a statement about now. Owners can change their card or revoke at any time, and the registry indexer can lag.
+- `payTo` differing from the registered wallet is a warning only.
+- Looking up an EVM address reads the whole CIS-8 contract, which will not scale.
+- The checker can spend only when it holds a key, only on vet402 verdicts, and only for callers with its token.
+
+MIT licence.
