@@ -26,7 +26,8 @@ const ALL_PASS = { verified_owner: 'pass', active: 'pass', card_integrity: 'pass
 
 test('pass: 1549', async () => { await expect('1549', 'pass', ALL_PASS); });
 test('pass: 1566', async () => { await expect('1566', 'pass', ALL_PASS); });
-test('fail, card mismatch: 1557', async () => assert.match(reason(await expect('1557', 'fail', { card_integrity: 'fail', active: 'pass' }), 'card_integrity'), /mismatch/));
+// 1557 was the M1 mismatch case; its owner re-anchored the card on 30 Nov 2026 (tx 3e6f3254…), so it passes now.
+test('fail, card mismatch: 1486', async () => assert.match(reason(await expect('1486', 'fail', { card_integrity: 'fail', active: 'pass' }), 'card_integrity'), /mismatch/));
 test('fail, card 404: 1552', async () => assert.match(reason(await expect('1552', 'fail', { card_integrity: 'fail' }), 'card_integrity'), /404/));
 test('fail, revoked: 1548', async () => { await expect('1548', 'fail', { active: 'fail' }); });
 test('fail, no badge: 1561', async () => assert.match(reason(await expect('1561', 'fail', { verified_owner: 'fail', card_integrity: 'pass' }), 'verified_owner'), /no Concordium badge/));
@@ -87,6 +88,6 @@ test('REST: /health, /check/:agentRef and bad input', async () => {
 test('CLI: lavra check, with exit codes', () => {
   const bin = new URL('../../bin/lavra.js', import.meta.url).pathname;
   assert.match(execFileSync(bin, ['check', '1549'], { encoding: 'utf8' }), /^PASS {2}1549/);
-  assert.equal(spawnSync(bin, ['check', '1557']).status, 1);
+  assert.equal(spawnSync(bin, ['check', '1486']).status, 1);
   assert.equal(spawnSync(bin, ['check', 'nonsense!']).status, 64);
 });

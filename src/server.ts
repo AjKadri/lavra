@@ -4,7 +4,7 @@ import { checkAgent, type Deps, liveDeps } from './check.ts';
 import { NETWORK } from './config.ts';
 import { BadInput } from './errors.ts';
 
-export function createApp(deps: Deps = liveDeps()) {
+export function createApp(deps: Deps = liveDeps(), freshDeps: () => Deps = () => liveDeps({ fresh: true })) {
   const app = express();
   app.disable('x-powered-by');
   app.get('/health', (_req, res) => { res.json({ ok: true, network: NETWORK }); });
@@ -12,7 +12,8 @@ export function createApp(deps: Deps = liveDeps()) {
     const q = req.query;
     const text = (v: unknown) => (typeof v === 'string' ? v : undefined);
     try {
-      res.json(await checkAgent(req.params.agentRef, deps, { baseAgentId: text(q.baseAgent), chainId: q.chain ? Number(q.chain) : undefined }));
+      const options = { baseAgentId: text(q.baseAgent), chainId: q.chain ? Number(q.chain) : undefined, payTo: text(q.payTo) };
+      res.json(await checkAgent(req.params.agentRef, q.fresh === '1' ? freshDeps() : deps, options));
     } catch (e) {
       if (e instanceof BadInput) { res.status(400).json({ error: e.message, network: NETWORK }); return; }
       console.error(e);

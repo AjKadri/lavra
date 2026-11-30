@@ -1,4 +1,4 @@
-/** The three M1 checks. Pure functions over what was read, so every branch is testable. */
+/** The three M1 checks and the payment destination check. Pure functions over what was read, so every branch is testable. */
 import type { CardFetch } from './card.ts';
 import { explorer, NETWORK, REST_URL } from './config.ts';
 import type { AgentRecord, Check, Verdict } from './types.ts';
@@ -47,9 +47,22 @@ export function badgeCheck(a: AgentRecord, card: CardFetch | null, badge: any): 
   return { id, result: 'pass', reason: `Concordium Badge is well formed and matches owner ${a.owner_account}`, evidence };
 }
 
+/**
+ * Check 4: does the money go to the wallet the agent registered? Run only when the caller says where it is
+ * about to pay. A mismatch is a warning, not a failure: some honest sellers collect on another account.
+ */
+export function paymentCheck(a: AgentRecord, payTo: string): Check {
+  const id = 'payment_destination';
+  const evidence = explorer.account(payTo);
+  const wallet = a.agent_wallet ?? null;
+  if (!wallet) return { id, result: 'warning', reason: `possible payment redirection: payTo ${payTo} cannot be compared, the agent has no registered wallet on chain`, evidence };
+  if (wallet !== payTo) return { id, result: 'warning', reason: `possible payment redirection: payTo ${payTo} is not the agent's registered wallet ${wallet}`, evidence };
+  return { id, result: 'pass', reason: `payTo ${payTo} is the agent's registered wallet`, evidence };
+}
+
 /** Any failure wins; otherwise anything not proven is unknown. `not_anchored` is a failure to verify. */
 export function verdictOf(checks: Check[]): Verdict {
   if (checks.some((c) => c.result === 'fail' || c.result === 'not_anchored')) return 'fail';
-  if (checks.length === 0 || checks.some((c) => c.result !== 'pass')) return 'unknown';
-  return 'pass';
+  if (checks.length === 0 || checks.some((c) => c.result !== 'pass' && c.result !== 'warning')) return 'unknown';
+  return checks.some((c) => c.result === 'warning') ? 'pass-with-warnings' : 'pass';
 }

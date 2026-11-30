@@ -1,9 +1,12 @@
-export type Verdict = 'pass' | 'fail' | 'unknown';
-/** `not_anchored` = no metadata hash on chain, which is different from a mismatch. */
-export type CheckResult = 'pass' | 'fail' | 'unknown' | 'not_anchored';
+export type Verdict = 'pass' | 'pass-with-warnings' | 'fail' | 'unknown';
+/**
+ * `not_anchored` = no metadata hash on chain, which is different from a mismatch.
+ * `warning` = something the payer should know, which does not by itself refuse the agent.
+ */
+export type CheckResult = 'pass' | 'warning' | 'fail' | 'unknown' | 'not_anchored';
 
 export interface Check {
-  id: 'agent_exists' | 'verified_owner' | 'active' | 'card_integrity' | 'resolution' | 'cis8_binding' | 'base_agent_ownership';
+  id: 'agent_exists' | 'verified_owner' | 'active' | 'card_integrity' | 'resolution' | 'cis8_binding' | 'base_agent_ownership' | 'payment_destination';
   result: CheckResult;
   reason: string;
   evidence: string | null;

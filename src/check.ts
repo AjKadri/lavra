@@ -1,7 +1,7 @@
 import { type CardFetch, createCardFetcher, type FetchCard } from './card.ts';
 import { createCis8Reader, evmAddressOf, type ListRegistrations } from './cis8.ts';
 import { createEvmRegistry, type EvmRegistry } from './base.ts';
-import { activeCheck, badgeCheck, cardCheck, verdictOf } from './checks.ts';
+import { activeCheck, badgeCheck, cardCheck, paymentCheck, verdictOf } from './checks.ts';
 import { CIS8, CIS8004, EVM_CHAINS, explorer, INDEXER_URL, NETWORK } from './config.ts';
 import { BadInput, Unavailable } from './errors.ts';
 import { createMcp, type McpCall } from './mcp.ts';
@@ -15,24 +15,33 @@ export interface Deps {
   evm: EvmRegistry;
 }
 
-export const liveDeps = (): Deps => ({
-  mcp: createMcp(),
+/** `fresh` skips the registry cache: use it for the re-check right before money moves. */
+export const liveDeps = ({ fresh = false } = {}): Deps => ({
+  mcp: createMcp(fresh ? { ttlMs: 0 } : {}),
   fetchCard: createCardFetcher(),
   registrations: createCis8Reader(),
   evm: createEvmRegistry(),
 });
 
-export interface CheckOptions { baseAgentId?: string; chainId?: number }
+export interface CheckOptions {
+  baseAgentId?: string;
+  chainId?: number;
+  /** The account the caller is about to pay. Adds the payment destination check. */
+  payTo?: string;
+}
+
+const ACCOUNT = /^[1-9A-HJ-NP-Za-km-z]{50}$/;
 
 /** One verdict for one agent. Throws BadInput for references we cannot interpret; never throws for outages. */
 export async function checkAgent(input: string, deps: Deps, options: CheckOptions = {}): Promise<Report> {
   const ref = parseRef(input, options);
+  if (options.payTo !== undefined && !ACCOUNT.test(options.payTo)) throw new BadInput('payTo must be a Concordium account address');
   const report: Report = { verdict: 'unknown', checks: [], checkedAt: new Date().toISOString(), network: NETWORK, input };
   try {
-    if (ref.kind === 'evm') await checkEvm(ref, deps, report);
+    if (ref.kind === 'evm') await checkEvm(ref, deps, report, options.payTo);
     else {
       const tokenId = await resolveTokenId(ref, deps, report);
-      if (tokenId !== null) await checkToken(tokenId, deps, report);
+      if (tokenId !== null) await checkToken(tokenId, deps, report, options.payTo);
     }
     report.verdict = verdictOf(report.checks);
   } catch (e) {
@@ -82,7 +91,7 @@ async function readAgent(tokenId: string, deps: Deps): Promise<AgentRecord | nul
   return record;
 }
 
-async function checkToken(tokenId: string, deps: Deps, report: Report): Promise<AgentRecord | null> {
+async function checkToken(tokenId: string, deps: Deps, report: Report, payTo?: string): Promise<AgentRecord | null> {
   const agent = await readAgent(tokenId, deps);
   if (!agent) {
     report.checks.push({ id: 'agent_exists', result: 'fail', reason: `no agent with token id ${tokenId} in the testnet CIS-8004 registry`, evidence: explorer.registry });
@@ -102,10 +111,11 @@ async function checkToken(tokenId: string, deps: Deps, report: Report): Promise<
   const owner = badgeCheck(agent, card, badge);
   if (badgeError) owner.reason = badgeError;
   report.checks.push(owner, status, cardCheck(agent, card));
+  if (payTo !== undefined) report.checks.push(paymentCheck(agent, payTo));
   return agent;
 }
 
-async function checkEvm(ref: Extract<AgentRef, { kind: 'evm' }>, deps: Deps, report: Report): Promise<void> {
+async function checkEvm(ref: Extract<AgentRef, { kind: 'evm' }>, deps: Deps, report: Report, payTo?: string): Promise<void> {
   const wanted = ref.address.toLowerCase();
   const bindings = (await deps.registrations()).filter((r) => evmAddressOf(r.key)?.toLowerCase() === wanted);
   const active = bindings.filter((r) => r.status === 'Active');
@@ -144,7 +154,7 @@ async function checkEvm(ref: Extract<AgentRef, { kind: 'evm' }>, deps: Deps, rep
       ? `full match: key bound under ${exact} resolves to agent ${match.tokenId}`
       : `weaker match: key bound under ${match.namespace}, not ${exact}; resolves to agent ${match.tokenId}`,
   });
-  await checkToken(match.tokenId, deps, report);
+  await checkToken(match.tokenId, deps, report, payTo);
   report.checks.push(await baseOwnership(ref, deps));
 }
 

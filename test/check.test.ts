@@ -161,3 +161,38 @@ test('card fetcher never reaches private addresses', async () => {
     assert.equal((await fetchCard(url)).kind, 'missing', url);
   }
 });
+
+const WALLET = '4qo3UoDD8ztpzWed61j7ZYQ3jdMzPA8wH5LiGgZ54eV6yJ8wAp';
+const OTHER = '34hyqL9dYjS1rnLfacRKVFPTZouPACo2waETtVqiVjFuRDpFJc';
+const withWallet = { ...agent, agent_wallet: WALLET };
+
+test('payTo equal to the registered wallet keeps a pass', async () => {
+  const r = await checkAgent('7', deps({ agent: withWallet }), { payTo: WALLET });
+  assert.equal(r.verdict, 'pass');
+  assert.equal(result(r, 'payment_destination'), 'pass');
+});
+
+test('payTo different from the registered wallet is a warning that names both accounts', async () => {
+  const r = await checkAgent('7', deps({ agent: withWallet }), { payTo: OTHER });
+  assert.equal(r.verdict, 'pass-with-warnings');
+  const c = r.checks.find((x) => x.id === 'payment_destination')!;
+  assert.equal(c.result, 'warning');
+  assert.ok(c.reason.includes(OTHER) && c.reason.includes(WALLET) && /redirection/.test(c.reason));
+});
+
+test('no registered wallet is a warning', async () => {
+  assert.equal((await checkAgent('7', deps(), { payTo: OTHER })).verdict, 'pass-with-warnings');
+});
+
+test('a warning never hides a failure or an unknown', async () => {
+  assert.equal((await checkAgent('7', deps({ agent: { ...withWallet, status: 'Revoked' } }), { payTo: OTHER })).verdict, 'fail');
+  assert.equal((await checkAgent('7', deps({ agent: withWallet, down: ['card'] }), { payTo: OTHER })).verdict, 'unknown');
+});
+
+test('without payTo there is no payment check', async () => {
+  assert.equal(result(await checkAgent('7', deps({ agent: withWallet })), 'payment_destination'), undefined);
+});
+
+test('a malformed payTo is bad input', async () => {
+  await assert.rejects(checkAgent('7', deps(), { payTo: 'nonsense' }), BadInput);
+});
