@@ -1,4 +1,4 @@
-/** Wiring for the paid second opinion. Off unless LAVRA_SECOND_OPINION=vet402 and the checker's key is present. */
+/** Wiring for the vet402 second opinion. */
 import { capsFromEnv, ccdToMicro } from '../hermes-pay/src/config.ts';
 import { liveChain } from '../hermes-pay/src/chain.ts';
 import { openLedger } from '../hermes-pay/src/ledger.ts';
@@ -7,9 +7,10 @@ import { signer } from '../hermes-pay/src/sign.ts';
 import { checkAgent, liveDeps } from './check.ts';
 import { type SecondOpinion, VET402, vet402Opinion } from './second-opinion.ts';
 
-export function liveSecondOpinion(env = process.env): SecondOpinion | undefined {
+/** The free check is always available. Buying needs the checker's key, which lives only where the checker is hosted. */
+export function liveSecondOpinion(env = process.env): SecondOpinion {
   const address = env.CHECKER_OWNER_ADDRESS, key = env.CHECKER_OWNER_PRIVATE_KEY;
-  if (env.LAVRA_SECOND_OPINION !== 'vet402' || !address || !key) return undefined;
+  if (!address || !key) return vet402Opinion({});
   const ledger = openLedger(env.LAVRA_SECOND_OPINION_DIR || 'data/second-opinion');
   const deps = {
     payer: address, sign: signer(address, key), chain: liveChain(), ledger,

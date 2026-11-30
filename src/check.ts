@@ -15,7 +15,6 @@ export interface Deps {
   fetchCard: FetchCard;
   registrations: ListRegistrations;
   evm: EvmRegistry;
-  /** Optional: it spends money, so it exists only when configured. */
   secondOpinion?: SecondOpinion;
 }
 
@@ -32,8 +31,10 @@ export interface CheckOptions {
   chainId?: number;
   /** The account the caller is about to pay. Adds the payment destination check. */
   payTo?: string;
-  /** Buy vet402's verdict on this seller and include it. */
+  /** The caller is considering paying this seller: include what vet402 has on it. */
   secondOpinion?: boolean;
+  /** The caller may make the checker spend on a paid verdict. */
+  mayBuy?: boolean;
 }
 
 const ACCOUNT = /^[1-9A-HJ-NP-Za-km-z]{50}$/;
@@ -57,17 +58,17 @@ export async function checkAgent(input: string, deps: Deps, options: CheckOption
     // A failure already proven stays a failure; nothing can become a pass.
     report.verdict = verdictOf(report.checks) === 'fail' ? 'fail' : 'unknown';
   }
-  if (options.secondOpinion) await addSecondOpinion(deps, report);
+  if (options.secondOpinion) await addSecondOpinion(deps, report, options.mayBuy === true);
   return report;
 }
 
-/** Bought only for an agent that would otherwise be approved: no point paying to hear about a refused one. */
-async function addSecondOpinion(deps: Deps, report: Report): Promise<void> {
+/** Only for an agent that would otherwise be approved: nothing to add about a refused one. */
+async function addSecondOpinion(deps: Deps, report: Report, mayBuy: boolean): Promise<void> {
   if (!report.agent || report.agent.tokenId === VET402.agentId) return;
   if (report.verdict !== 'pass' && report.verdict !== 'pass-with-warnings') return;
   report.checks.push(deps.secondOpinion
-    ? await deps.secondOpinion(report.agent.owner)
-    : { id: 'second_opinion', result: 'unknown', reason: 'a second opinion was requested but this checker is not configured to buy one', evidence: null });
+    ? await deps.secondOpinion(report.agent.owner, { mayBuy })
+    : { id: 'second_opinion', result: 'unknown', reason: 'a second opinion was requested but this checker has none configured', evidence: null });
   report.verdict = verdictOf(report.checks);
 }
 

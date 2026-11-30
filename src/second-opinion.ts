@@ -1,6 +1,7 @@
 /**
- * vet402's verdict as a second opinion, bought over x402 from the checker's own account and credited.
- * vet402 (testnet agent 1268) judges sellers from delivery records; it only sells verdicts on sellers it has records for.
+ * vet402 (testnet agent 1268) as a second opinion, credited. It judges sellers from delivery records.
+ * Its free check says whether it has any on a seller. Only then is a signed verdict bought over x402,
+ * from the checker's own account, and only for a caller allowed to make the checker spend.
  */
 import { createHash, createPublicKey, verify } from 'node:crypto';
 import type { PayDeps, Result } from '../hermes-pay/src/pay.ts';
@@ -32,15 +33,15 @@ export function verifyVerdict(v: Verdict402, seller: string, judgeKey = VET402.j
 const RESULT: Record<string, Check['result']> = { go: 'pass', hold: 'warning', no: 'fail', unproven: 'warning' };
 
 export interface SecondOpinionDeps {
-  /** Pays vet402 with the checker's own account. */
-  buy: (seller: string) => Promise<Result>;
+  /** Pays vet402 with the checker's own account. Absent where the checker holds no key. */
+  buy?: (seller: string) => Promise<Result>;
   fetch?: typeof fetch;
 }
 
-export type SecondOpinion = (seller: string) => Promise<Check>;
+export type SecondOpinion = (seller: string, options: { mayBuy: boolean }) => Promise<Check>;
 
 export function vet402Opinion({ buy, fetch: http = fetch }: SecondOpinionDeps): SecondOpinion {
-  return async (seller) => {
+  return async (seller, { mayBuy }) => {
     const id = 'second_opinion';
     const who = `vet402 (agent ${VET402.agentId})`;
     const free = `${VET402.base}/check?agent=${seller}`;
@@ -49,8 +50,11 @@ export function vet402Opinion({ buy, fetch: http = fetch }: SecondOpinionDeps): 
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const now = ((await res.json()) as any)?.vet402;
       if (!now?.verdict) throw new Error('no verdict in the reply');
-      if (now.reason === 'unknown_agent') {
-        return { id, result: 'warning', reason: `no second opinion: ${who} has no delivery records for ${seller}, so there was nothing to buy`, evidence: free };
+      if (now.reason === 'unknown_agent' || (now.verdict === 'unproven' && !Number(now.N))) {
+        return { id, result: 'warning', reason: `no delivery history at vet402: ${who} has no records on ${seller} (free check), so no paid verdict was bought`, evidence: free };
+      }
+      if (!buy || !mayBuy) {
+        return { id, result: RESULT[now.verdict] ?? 'unknown', evidence: free, reason: `${who} free check: ${now.verdict} (${now.reason}); unsigned, no paid verdict bought` };
       }
       const bought = await buy(seller);
       const v = bought.response as Verdict402 | undefined;
