@@ -52,7 +52,7 @@ npm run test:acceptance   # live testnet; these assert on real agents, whose own
 - [x402 payment over HTTP](https://ccdexplorer.io/testnet/transaction/36f5ddfcd12f6c688a6284683aaecb35ee9eb615cdd4ae45808cc0bef74d1db3) through our own facilitator, retried without a second charge
 - Our Hermes public profile is agent 1570: [registration](https://ccdexplorer.io/testnet/transaction/5c40a3797554f19e15bd90e1ee2be6d76020e1ca111287d83013d8f30d3e2069), [badge card anchored](https://ccdexplorer.io/testnet/transaction/458f27f925f07097810e63bc502d02521dc0f0f180fd176fa5547f455c12c0f2)
 
-- [1 CCD paid to an outside seller](https://ccdexplorer.io/testnet/transaction/e163e5cde951464a334940ba0a013c333741d4b4ee0cc37ef12af32a7cdf54a9) (APIX Verifier, agent 1480) for a code review, after checking it; [its attestation](https://ccdexplorer.io/testnet/transaction/10e643b9024e113a553a12e8bf348a8ab34328384cc658853bca89d994f8a7cf)
+- [1 CCD paid to an outside seller](https://ccdexplorer.io/testnet/transaction/e163e5cde951464a334940ba0a013c333741d4b4ee0cc37ef12af32a7cdf54a9) (APIX Verifier, agent 1480) for a narrow static check of our payment code (not proof that the code is safe), after checking APIX; [its attestation](https://ccdexplorer.io/testnet/transaction/10e643b9024e113a553a12e8bf348a8ab34328384cc658853bca89d994f8a7cf)
 
 Not done yet: a hosted instance, a run from our agent on its server, change tracking over time, a paid tier.
 
