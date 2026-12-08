@@ -16,8 +16,8 @@ import { canonicalJson } from '../src/signed.ts';
 import { submit } from '../src/submit.ts';
 import { publish, sha256 } from './cards.ts';
 
-const { values } = parseArgs({ options: { remote: { type: 'string' }, profile: { type: 'string', default: 'lavra-public' }, 'dry-run': { type: 'boolean' } } });
-if (!values.remote) throw new Error('usage: seal.ts --remote root@<vps> [--profile lavra-public] [--dry-run]');
+const { values } = parseArgs({ options: { remote: { type: 'string' }, profile: { type: 'string', default: 'lavra-public' }, 'dry-run': { type: 'boolean' }, name: { type: 'string' }, description: { type: 'string' } } });
+if (!values.remote) throw new Error('usage: seal.ts --remote root@<vps> [--profile lavra-public] [--name <card name>] [--description <card text>] [--dry-run]');
 if (!/^[\w.-]+$/.test(values.profile!)) throw new Error('bad profile name');
 const EXT = 'https://lavra.ajkadri.dev/ext/agent-build/v1';
 const stateFile = 'hermes/state.json';
@@ -56,6 +56,8 @@ if (state.seal?.manifestSha256 === manifestHash) { console.log('nothing changed 
 
 const current = await (await fetch(state.badgeCard.url)).text();
 const card = JSON.parse(current);
+if (values.name) card.name = values.name;
+if (values.description) card.description = values.description;
 const exts = (card.capabilities.extensions ?? []).filter((e: any) => e.uri !== EXT);
 const sealedAt = new Date().toISOString();
 const manifestPath = `hermes/manifests/${manifestHash}.json`;

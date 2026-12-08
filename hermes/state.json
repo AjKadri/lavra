@@ -9,8 +9,24 @@
   "tokenId": 1570,
   "tokenAddress": "JyP9UXe41HSUESPJ4Lchx",
   "badgeCard": {
-    "url": "https://ajkadri.github.io/lavra-cards/hermes/cards/1c7f3c8f7d938b5ef41fd65b00fabb8fe753b3a2671f971f6de852bcb07f6dd3.json",
-    "sha256": "1c7f3c8f7d938b5ef41fd65b00fabb8fe753b3a2671f971f6de852bcb07f6dd3"
+    "url": "https://ajkadri.github.io/lavra-cards/hermes/cards/82a34a6b8d569de12e38aabf9197f25e33ae7c5a7af9a55679b911813e50b5a2.json",
+    "sha256": "82a34a6b8d569de12e38aabf9197f25e33ae7c5a7af9a55679b911813e50b5a2"
   },
-  "setUriTx": "458f27f925f07097810e63bc502d02521dc0f0f180fd176fa5547f455c12c0f2"
+  "setUriTx": "458f27f925f07097810e63bc502d02521dc0f0f180fd176fa5547f455c12c0f2",
+  "seals": [
+    {
+      "manifestSha256": "3d47391c9272f75d4d925cb24a38485d5b3724ea04d6d0238f6ef95310ef659d",
+      "cardUrl": "https://ajkadri.github.io/lavra-cards/hermes/cards/82a34a6b8d569de12e38aabf9197f25e33ae7c5a7af9a55679b911813e50b5a2.json",
+      "cardSha256": "82a34a6b8d569de12e38aabf9197f25e33ae7c5a7af9a55679b911813e50b5a2",
+      "tx": "00c2b53f8d2fa65f86281803e8234eae54953362c9277b7f1a88eca59c59ef2b",
+      "sealedAt": "2026-12-08T16:24:15.342Z"
+    }
+  ],
+  "seal": {
+    "manifestSha256": "3d47391c9272f75d4d925cb24a38485d5b3724ea04d6d0238f6ef95310ef659d",
+    "cardUrl": "https://ajkadri.github.io/lavra-cards/hermes/cards/82a34a6b8d569de12e38aabf9197f25e33ae7c5a7af9a55679b911813e50b5a2.json",
+    "cardSha256": "82a34a6b8d569de12e38aabf9197f25e33ae7c5a7af9a55679b911813e50b5a2",
+    "tx": "00c2b53f8d2fa65f86281803e8234eae54953362c9277b7f1a88eca59c59ef2b",
+    "sealedAt": "2026-12-08T16:24:15.342Z"
+  }
 }
