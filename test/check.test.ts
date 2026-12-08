@@ -196,3 +196,16 @@ test('without payTo there is no payment check', async () => {
 test('a malformed payTo is bad input', async () => {
   await assert.rejects(checkAgent('7', deps(), { payTo: 'nonsense' }), BadInput);
 });
+
+test('card fetches are throttled: never more than 4 at once', async () => {
+  const { createCardFetcher: make, cardFetchesRunning, MAX_CARD_FETCHES } = await import('../src/card.ts');
+  const slow = make({ timeoutMs: 1500 });
+  let peak = 0;
+  const timer = setInterval(() => { peak = Math.max(peak, cardFetchesRunning()); }, 5);
+  // 12 fetches to an unroutable documentation address: each holds its slot until its own timeout.
+  const results = await Promise.all(Array.from({ length: 12 }, () => slow('https://192.0.2.1/card.json')));
+  clearInterval(timer);
+  assert.equal(MAX_CARD_FETCHES, 4);
+  assert.ok(peak > 0 && peak <= 4, `peak ${peak}`);
+  assert.ok(results.every((r) => r.kind === 'unavailable'), 'a fetch that never answers is unavailable, never ok');
+});

@@ -7,14 +7,15 @@ import { signer } from '../hermes-pay/src/sign.ts';
 import { checkAgent, liveDeps } from './check.ts';
 import { type SecondOpinion, VET402, vet402Opinion } from './second-opinion.ts';
 
-/** The free check is always available. Buying needs the checker's key, which lives only where the checker is hosted. */
-export function liveSecondOpinion(env = process.env): SecondOpinion {
-  const address = env.CHECKER_OWNER_ADDRESS, key = env.CHECKER_OWNER_PRIVATE_KEY;
+export interface SecondOpinionConfig { address?: string; key?: string; ledgerDir: string; dailyCcd?: string }
+
+/** The free check is always available. Buying needs the checker's key, read from its secret file by the caller. */
+export function liveSecondOpinion({ address, key, ledgerDir, dailyCcd = process.env.LAVRA_SECOND_OPINION_DAILY_CCD || '0.1' }: SecondOpinionConfig): SecondOpinion {
   if (!address || !key) return vet402Opinion({});
-  const ledger = openLedger(env.LAVRA_SECOND_OPINION_DIR || 'data/second-opinion');
+  const ledger = openLedger(ledgerDir);
   const deps = {
     payer: address, sign: signer(address, key), chain: liveChain(), ledger,
-    caps: capsFromEnv({ PAY_CAP_PER_PAYMENT_CCD: VET402.maxPriceCcd, PAY_CAP_DAILY_CCD: env.LAVRA_SECOND_OPINION_DAILY_CCD || '0.1' }),
+    caps: capsFromEnv({ PAY_CAP_PER_PAYMENT_CCD: VET402.maxPriceCcd, PAY_CAP_DAILY_CCD: dailyCcd }),
     // Lavra checks vet402 itself before paying it. No second opinion on the second opinion.
     check: (agentId: string, payTo?: string) => checkAgent(agentId, liveDeps({ fresh: true }), { payTo }),
   };

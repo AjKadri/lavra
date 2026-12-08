@@ -58,8 +58,30 @@ function get(url: URL, signal: AbortSignal): Promise<{ status: number; location?
   });
 }
 
+/** At most this many card fetches run at once in this process; the rest wait their turn (bounded). */
+export const MAX_CARD_FETCHES = 4;
+let running = 0;
+const waiting: (() => void)[] = [];
+async function slot<T>(waitMs: number, work: () => Promise<T>, busy: () => T): Promise<T> {
+  if (running >= MAX_CARD_FETCHES) {
+    const ok = await new Promise<boolean>((resolve) => {
+      const go = () => { clearTimeout(timer); resolve(true); };
+      const timer = setTimeout(() => { waiting.splice(waiting.indexOf(go), 1); resolve(false); }, waitMs);
+      waiting.push(go);
+    });
+    if (!ok) return busy();
+  }
+  running++;
+  try { return await work(); } finally { running--; waiting.shift()?.(); }
+}
+export const cardFetchesRunning = () => running;
+
 export function createCardFetcher({ timeoutMs = TIMEOUT_MS } = {}): FetchCard {
-  return async (raw) => {
+  return (raw) => slot(timeoutMs, () => fetchOnce(raw, timeoutMs), () => ({ kind: 'unavailable', reason: `card fetch queue busy for ${timeoutMs} ms` }));
+}
+
+function fetchOnce(raw: string, timeoutMs: number): Promise<CardFetch> {
+  return (async () => {
     const signal = AbortSignal.timeout(timeoutMs);
     let url: URL;
     try { url = new URL(raw); } catch { return { kind: 'missing', reason: 'agent_uri is not a URL' }; }
@@ -81,5 +103,5 @@ export function createCardFetcher({ timeoutMs = TIMEOUT_MS } = {}): FetchCard {
       if (blockedError) return { kind: 'missing', reason: blockedError.message };
       return { kind: 'unavailable', reason: signal.aborted ? `card URL timed out after ${timeoutMs} ms` : `card URL unreachable: ${err.message}` };
     }
-  };
+  })();
 }
