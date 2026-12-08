@@ -95,3 +95,12 @@ test('breakdown counts each failing agent once, by its most basic problem, and s
 test('a badge missing required fields is legacy/incomplete even though its address also does not match', () => {
   assert.deepEqual(reasonsOf([{ id: 'verified_owner', result: 'fail', reason: 'badge invalid: badge is missing required field `tokenAddress`; badge short form does not match the on-chain token address', evidence: null }]), ['legacy or incomplete badge']);
 });
+
+test('a legacy badge with this agent\'s own address in the short form is legacy, not a different address', () => {
+  const ev = 'https://agent-registry-mcp.concordium.com/v1/check-badge/JyP9VYia1Z63sSTAwh11n?network=testnet';
+  const own = 'badge invalid: badge short form does not match the on-chain token address; CAIP-19 token address does not match (found JyP9VYia1Z63sSTAwh11n)';
+  assert.deepEqual(reasonsOf([{ id: 'verified_owner', result: 'fail', reason: own, evidence: ev }]), ['legacy or incomplete badge']);
+  const other = 'badge invalid: badge short form does not match the on-chain token address (found JyP9XfKVsCUMaaEsDtyoS); CAIP-19 token address does not match (found ccd:4221332d34e1694168c2a0c0b3fd0f27/cis-2:JyP9XfKVsCUMaaEsDtyoS)';
+  assert.deepEqual(reasonsOf([{ id: 'verified_owner', result: 'fail', reason: other, evidence: 'https://agent-registry-mcp.concordium.com/v1/check-badge/JyP9XAsE2iPKCcrZJf9se?network=testnet' }]), ['badge names a different token address']);
+  assert.deepEqual(reasonsOf([{ id: 'verified_owner', result: 'fail', reason: own, evidence: null }]), ['badge names a different token address']);
+});

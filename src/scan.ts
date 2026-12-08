@@ -25,6 +25,18 @@ export function initScanTables(db: DatabaseSync) {
   if (!(db.prepare('PRAGMA table_info(scan_results)').all() as any[]).some((c) => c.name === 'checks')) db.exec('ALTER TABLE scan_results ADD COLUMN checks TEXT');
 }
 
+/**
+ * Many legacy badges carry this agent's own token address in the short form where the registry expects the full
+ * CAIP-19 form, and the registry reports that as "does not match". If every address the registry says it found is
+ * this agent's own (read from the check-badge evidence URL), the badge names the right agent in an old format.
+ */
+export function namesOwnAddress(c: Check): boolean {
+  const own = /\/check-badge\/([1-9A-HJ-NP-Za-km-z]+)/.exec(c.evidence ?? '')?.[1];
+  if (!own) return false;
+  const found = [...c.reason.matchAll(/\(found ([^)\s]+)\)/g)].map((m) => m[1].replace(/^ccd:[0-9a-f]+\/cis-2:/, ''));
+  return found.length > 0 && found.every((a) => a === own);
+}
+
 /** One short label per thing that is wrong, so counts across 1,500 agents are readable. */
 export function reasonsOf(checks: Check[]): string[] {
   const out: string[] = [];
@@ -41,9 +53,10 @@ export function reasonsOf(checks: Check[]): string[] {
     } else if (c.id === 'verified_owner') {
       // Order matters: a badge missing required fields also fails the address match, so it is legacy/incomplete, not copied.
       // A badge naming another token address may be copied (agent 1454) or built before minting: we do not claim which.
+      // One naming this agent's own address in the old short form is legacy, not a different address (agent 88).
       label = /no badge can be read|no agent_uri on chain/.test(r) ? 'no badge (card not readable)'
         : /missing required field/.test(r) ? 'legacy or incomplete badge'
-        : /does not match the on-chain token address/.test(r) ? 'badge names a different token address'
+        : /does not match the on-chain token address/.test(r) ? (namesOwnAddress(c) ? 'legacy or incomplete badge' : 'badge names a different token address')
         : /no Concordium badge|badge_present/.test(r) ? 'no Concordium badge'
         : c.result === 'unknown' ? 'badge not verifiable (unknown)' : 'badge invalid';
     } else if (c.id === 'active') label = c.result === 'fail' ? 'revoked' : 'status unknown';
