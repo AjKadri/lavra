@@ -1,0 +1,55 @@
+// Scanner: bounded concurrency, stored results, readable reasons, observed changes between two scans.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import type { Deps } from '../src/check.ts';
+import { reasonsOf, runScan, scanHistory, scanSummary } from '../src/scan.ts';
+import type { Report } from '../src/types.ts';
+
+const report = (id: string, verdict: Report['verdict'], card: string | null, status = 'Active', extra: Report['checks'] = []): Report => ({
+  verdict, input: id, network: 'testnet', checkedAt: new Date().toISOString(),
+  agent: { tokenId: id, tokenAddress: 'x', owner: 'o', wallet: null, cardSha256: card },
+  checks: [{ id: 'active', result: status === 'Active' ? 'pass' : 'fail', reason: `on-chain status is ${status}`, evidence: null }, ...extra],
+});
+
+test('one pass, never more than 4 checks at once, every agent stored', async () => {
+  const db = new DatabaseSync(':memory:');
+  let now = 0, peak = 0;
+  const check = async (id: string) => { now++; peak = Math.max(peak, now); await new Promise((r) => setTimeout(r, 5)); now--; return report(id, 'pass', 'aa'); };
+  await runScan(db, {} as Deps, { list: async () => Array.from({ length: 30 }, (_, i) => String(i)), check, log: () => {} });
+  assert.equal(peak, 4);
+  assert.equal(scanSummary(db).scan?.total, 30);
+  assert.deepEqual(scanSummary(db).verdicts, { pass: 30 });
+});
+
+test('a check that throws is stored as unknown, and the scan still finishes', async () => {
+  const db = new DatabaseSync(':memory:');
+  await runScan(db, {} as Deps, { list: async () => ['1', '2'], check: async (id) => { if (id === '2') throw new Error('MCP down'); return report(id, 'pass', 'aa'); }, log: () => {} });
+  assert.deepEqual(scanSummary(db).verdicts, { pass: 1, unknown: 1 });
+});
+
+test('observed changes: card hash or status changed between two scans; unreadable cards are not changes', async () => {
+  const db = new DatabaseSync(':memory:');
+  const first: Record<string, Report> = { '1': report('1', 'pass', 'aa'), '2': report('2', 'pass', 'bb'), '3': report('3', 'pass', 'cc'), '4': report('4', 'pass', 'dd') };
+  const second: Record<string, Report> = {
+    '1': report('1', 'pass', 'aa'),                       // same
+    '2': report('2', 'fail', 'b2'),                       // card edited
+    '3': report('3', 'fail', 'cc', 'Revoked'),            // revoked
+    '4': report('4', 'unknown', null),                    // card unreachable this time: not a change
+    '5': report('5', 'pass', 'ee'),                       // new
+  };
+  await runScan(db, {} as Deps, { list: async () => Object.keys(first), check: async (id) => first[id], log: () => {} });
+  await runScan(db, {} as Deps, { list: async () => Object.keys(second), check: async (id) => second[id], log: () => {} });
+  const changes = scanSummary(db).changes.map((c) => `${c.tokenId}: ${c.what.join(', ')}`);
+  assert.deepEqual(changes, ['2: card changed', '3: status Active -> Revoked', '5: newly registered']);
+  assert.equal(scanHistory(db, '2').length, 2);
+});
+
+test('reasons are short labels, one per problem', () => {
+  assert.deepEqual(reasonsOf([
+    { id: 'card_integrity', result: 'fail', reason: 'card mismatch: served SHA-256 a does not equal on-chain b', evidence: null },
+    { id: 'verified_owner', result: 'fail', reason: 'badge invalid: badge short form does not match the on-chain token address (found X)', evidence: null },
+    { id: 'active', result: 'fail', reason: 'on-chain status is Revoked', evidence: null },
+    { id: 'card_integrity', result: 'not_anchored', reason: 'no hash anchored', evidence: null },
+  ]), ['card changed since anchoring (hash mismatch)', "card carries another agent's badge", 'revoked', 'no card hash anchored on chain']);
+});

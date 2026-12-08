@@ -8,6 +8,7 @@ export interface HistoryStore {
   record(report: Report): void;
   recent(tokenId: string, limit?: number): { checkedAt: string; verdict: string; cardSha256: string | null }[];
   close(): void;
+  db: DatabaseSync;
 }
 
 export function openHistory(file: string, keepDays = 30): HistoryStore {
@@ -25,5 +26,6 @@ export function openHistory(file: string, keepDays = 30): HistoryStore {
     record: (r) => { insert.run(r.checkedAt, r.input, r.agent?.tokenId ?? null, r.verdict, r.agent?.cardSha256 ?? null, JSON.stringify(r)); },
     recent: (tokenId, limit = 20) => select.all(tokenId, limit) as any,
     close: () => db.close(),
+    db,
   };
 }
