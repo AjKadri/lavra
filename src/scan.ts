@@ -39,9 +39,11 @@ export function reasonsOf(checks: Check[]): string[] {
         : /no agent_uri/.test(r) ? 'no card URL on chain'
         : c.result === 'unknown' ? 'card unreachable (unknown)' : label;
     } else if (c.id === 'verified_owner') {
+      // Order matters: a badge missing required fields also fails the address match, so it is legacy/incomplete, not copied.
+      // A badge naming another token address may be copied (agent 1454) or built before minting: we do not claim which.
       label = /no badge can be read|no agent_uri on chain/.test(r) ? 'no badge (card not readable)'
-        : /does not match the on-chain token address/.test(r) ? "card carries another agent's badge"
         : /missing required field/.test(r) ? 'legacy or incomplete badge'
+        : /does not match the on-chain token address/.test(r) ? 'badge names a different token address'
         : /no Concordium badge|badge_present/.test(r) ? 'no Concordium badge'
         : c.result === 'unknown' ? 'badge not verifiable (unknown)' : 'badge invalid';
     } else if (c.id === 'active') label = c.result === 'fail' ? 'revoked' : 'status unknown';
@@ -139,7 +141,7 @@ export const lastUsableScanAt = (db: DatabaseSync): string | null => { initScanT
 
 /** For public numbers: each failing agent counted once, under its most basic problem. */
 export const PRIMARY_ORDER = ['revoked', 'card missing or not public', 'no card URL on chain', 'card changed since anchoring (hash mismatch)',
-  'no card hash anchored on chain', 'no badge (card not readable)', 'no Concordium badge', 'legacy or incomplete badge', "card carries another agent's badge", 'badge invalid', 'not in the registry'];
+  'no card hash anchored on chain', 'no badge (card not readable)', 'no Concordium badge', 'legacy or incomplete badge', 'badge names a different token address', 'badge invalid', 'not in the registry'];
 export function primaryReason(labels: string[]): string {
   return PRIMARY_ORDER.find((r) => labels.includes(r)) ?? labels.find((l) => !/unknown|could not/.test(l)) ?? 'other';
 }

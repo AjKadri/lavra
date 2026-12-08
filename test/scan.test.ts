@@ -52,7 +52,7 @@ test('reasons are short labels, one per problem', () => {
     { id: 'verified_owner', result: 'fail', reason: 'badge invalid: badge short form does not match the on-chain token address (found X)', evidence: null },
     { id: 'active', result: 'fail', reason: 'on-chain status is Revoked', evidence: null },
     { id: 'card_integrity', result: 'not_anchored', reason: 'no hash anchored', evidence: null },
-  ]), ['card changed since anchoring (hash mismatch)', "card carries another agent's badge", 'revoked', 'no card hash anchored on chain']);
+  ]), ['card changed since anchoring (hash mismatch)', 'badge names a different token address', 'revoked', 'no card hash anchored on chain']);
 });
 
 test('an agent that is unknown because a dependency failed is asked again', async () => {
@@ -90,4 +90,8 @@ test('breakdown counts each failing agent once, by its most basic problem, and s
   const s = scanSummary(db);
   assert.deepEqual(Object.fromEntries(s.breakdown.map((b) => [b.reason, b.agents])), { revoked: 1, 'legacy or incomplete badge': 1, 'card changed since anchoring (hash mismatch)': 1 });
   assert.equal(s.breakdown.reduce((n, b) => n + b.agents, 0), s.verdicts.fail);
+});
+
+test('a badge missing required fields is legacy/incomplete even though its address also does not match', () => {
+  assert.deepEqual(reasonsOf([{ id: 'verified_owner', result: 'fail', reason: 'badge invalid: badge is missing required field `tokenAddress`; badge short form does not match the on-chain token address', evidence: null }]), ['legacy or incomplete badge']);
 });
