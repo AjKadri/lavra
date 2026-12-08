@@ -23,7 +23,7 @@ export function liveSecondOpinion({ address, key, ledgerDir, dailyCcd = process.
     // One purchase per seller per UTC day: the same request id replays the receipt instead of paying again.
     buy: (seller) => pay({
       requestId: `vet402-${seller}-${new Date().toISOString().slice(0, 10)}`, agentId: VET402.agentId,
-      url: `${VET402.base}/judge?badge=${seller}`, sponsored: false, sellerMax: ccdToMicro(VET402.maxPriceCcd),
+      url: `${VET402.base}/judge?badge=${seller}`, sponsored: false, sellerMax: ccdToMicro(VET402.maxPriceCcd), payouts: [VET402.payTo],
     }, deps),
   });
 }
