@@ -71,8 +71,17 @@ if (mode === 'preview') {
   console.log(`Watchtower is Base Sepolia ERC-8004 agent ${state.base.agentId}, owner ${evm.address}: ${chain.explorer}/tx/${state.base.tx}`);
 } else if (mode === 'before' || mode === 'after') {
   if (!state.base?.agentId) throw new Error('run "base" first');
+  // Saved for the README and the video: the printed transcript and every full Lavra report behind it.
+  const lines: string[] = [], reports: Record<string, unknown> = {};
+  const log = console.log; console.log = (...a: unknown[]) => { lines.push(a.join(' ')); log(...a); };
+  process.on('exit', () => {
+    writeFileSync(`watchtower/${mode}.txt`, `${new Date().toISOString()} (Concordium testnet, Base Sepolia)\n${lines.join('\n')}\n`);
+    writeFileSync(`watchtower/${mode}.json`, `${JSON.stringify(reports, null, 2)}\n`);
+    log(`\nsaved watchtower/${mode}.txt and watchtower/${mode}.json`);
+  });
   const r = await lavra(mode === 'before' ? 'BEFORE the CIS-8 link' : 'AFTER the CIS-8 link');
   state[mode] = { verdict: r.verdict, checkedAt: r.checkedAt, checks: r.checks }; save();
+  reports[`watchtower ${evm.address} base-agent ${state.base.agentId}`] = r;
   if (mode === 'before') {
     // Other real Base Sepolia agents: 1 and 100 have no CIS-8 link; 10961 is linked but its Concordium badge is invalid.
     const reg = (await import('../src/base.ts')).createEvmRegistry();
@@ -80,6 +89,7 @@ if (mode === 'preview') {
       const a = await reg.agent(84532, id).catch(() => null);
       if (!a) continue;
       const u = await checkAgent(a.owner, liveDeps(), { baseAgentId: id });
+      reports[`base agent ${id} owner ${a.owner}`] = u;
       console.log(`  Base agent ${id} (owner ${a.owner}): ${u.verdict.toUpperCase()} - ${u.checks.find((c) => c.result !== 'pass')?.reason ?? ''}`);
     }
   }
