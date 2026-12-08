@@ -1,0 +1,14 @@
+2026-12-08T17:41:41Z recheck of Base agent 10961 (the 'before' run at 17:3x UTC got UNKNOWN: Concordium's badge service could not fetch its card at that moment)
+FAIL  0xadC09cC01afa8ef87a91E15Bacc69dB83935bD81  (testnet, 2026-12-08T17:41:41.893Z)
+agent 1561  JyP9UMnid3x7mKFDLRFZ2
+cross-chain match: full
+  pass         cis8_binding         full match: key bound under eip155:84532 resolves to agent 1561
+                                    https://ccdexplorer.io/testnet/instance/12801/0
+  fail         verified_owner       badge invalid: card carries no Concordium badge — neither the A2A extension (capabilities.extensions[uri=…/concordium-badge/v1]) nor a legacy top-level `concordium` block
+                                    https://agent-registry-mcp.concordium.com/v1/check-badge/JyP9UMnid3x7mKFDLRFZ2?network=testnet
+  pass         active               on-chain status is Active
+                                    https://agent-registry-indexer.concordium.com/agents/1561/history?network=testnet
+  pass         card_integrity       served card SHA-256 equals on-chain metadata_hash c4d66f0ec03f108105b03f74d5c401afd3fa1303c7958ca03657de0ad9a33dc6
+                                    https://quorrel.vercel.app/cards/base-sepolia/10961.json
+  pass         base_agent_ownership key is the ownerOf of Base Sepolia agent 10961
+                                    https://sepolia.basescan.org/address/0x8004A818BFB912233c491871b3d84c89A494BD9e

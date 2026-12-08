@@ -1,0 +1,8 @@
+2026-12-08T17:40:12.871Z (Concordium testnet, Base Sepolia)
+
+AFTER the CIS-8 link: lavra check 0xe4c8e62215f68C0130671fD2b422fb4A9509C291 --base-agent 11158 -> PASS
+  pass         cis8_binding: full match: key bound under eip155:84532 resolves to agent 2033
+  pass         verified_owner: Concordium Badge is well formed and matches owner 4JbM64hsmyB6nZMWXxT6b5QJu1j564wH5u66WS4zU5P38Pe5Nh
+  pass         active: on-chain status is Active
+  pass         card_integrity: served card SHA-256 equals on-chain metadata_hash 562d2adfd33d886d04188997d63faea96b990b19da8861ec8aef68ea123fc82b
+  pass         base_agent_ownership: key is the ownerOf of Base Sepolia agent 11158

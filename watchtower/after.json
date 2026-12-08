@@ -1,0 +1,59 @@
+{
+  "watchtower 0xe4c8e62215f68C0130671fD2b422fb4A9509C291 base-agent 11158": {
+    "verdict": "pass",
+    "checks": [
+      {
+        "id": "cis8_binding",
+        "result": "pass",
+        "evidence": "https://ccdexplorer.io/testnet/instance/12801/0",
+        "reason": "full match: key bound under eip155:84532 resolves to agent 2033"
+      },
+      {
+        "id": "verified_owner",
+        "result": "pass",
+        "reason": "Concordium Badge is well formed and matches owner 4JbM64hsmyB6nZMWXxT6b5QJu1j564wH5u66WS4zU5P38Pe5Nh",
+        "evidence": "https://agent-registry-mcp.concordium.com/v1/check-badge/JyP9YSCzCpZgBZN1a4tHF?network=testnet"
+      },
+      {
+        "id": "active",
+        "result": "pass",
+        "reason": "on-chain status is Active",
+        "evidence": "https://agent-registry-indexer.concordium.com/agents/2033/history?network=testnet"
+      },
+      {
+        "id": "card_integrity",
+        "result": "pass",
+        "reason": "served card SHA-256 equals on-chain metadata_hash 562d2adfd33d886d04188997d63faea96b990b19da8861ec8aef68ea123fc82b",
+        "evidence": "https://ajkadri.github.io/lavra-cards/watchtower/cards/562d2adfd33d886d04188997d63faea96b990b19da8861ec8aef68ea123fc82b.json"
+      },
+      {
+        "id": "base_agent_ownership",
+        "result": "pass",
+        "reason": "key is the ownerOf of Base Sepolia agent 11158",
+        "evidence": "https://sepolia.basescan.org/address/0x8004A818BFB912233c491871b3d84c89A494BD9e"
+      }
+    ],
+    "checkedAt": "2026-12-08T17:40:09.343Z",
+    "network": "testnet",
+    "input": "0xe4c8e62215f68C0130671fD2b422fb4A9509C291",
+    "crossChain": {
+      "evmAddress": "0xe4c8e62215f68C0130671fD2b422fb4A9509C291",
+      "chainId": 84532,
+      "matchLevel": "full",
+      "bindings": [
+        {
+          "namespace": "eip155:84532",
+          "owner": "4JbM64hsmyB6nZMWXxT6b5QJu1j564wH5u66WS4zU5P38Pe5Nh",
+          "status": "Active"
+        }
+      ]
+    },
+    "agent": {
+      "tokenId": "2033",
+      "tokenAddress": "JyP9YSCzCpZgBZN1a4tHF",
+      "owner": "4JbM64hsmyB6nZMWXxT6b5QJu1j564wH5u66WS4zU5P38Pe5Nh",
+      "wallet": "4JbM64hsmyB6nZMWXxT6b5QJu1j564wH5u66WS4zU5P38Pe5Nh",
+      "cardSha256": "562d2adfd33d886d04188997d63faea96b990b19da8861ec8aef68ea123fc82b"
+    }
+  }
+}

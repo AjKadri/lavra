@@ -1,0 +1,73 @@
+{
+  "base": {
+    "uri": "https://ajkadri.github.io/lavra-cards/watchtower/erc8004/783449da6ec6dbb3b83c4800a43b1b7723dfdd81ebb101d7c60363b102d6ab7b.json",
+    "tx": "0x8c8ffe9be8d8c2366e4b5b1699718ad31d9236a5fb5a6ef555c3c50afc314574",
+    "agentId": "11158",
+    "registry": "0x8004A818BFB912233c491871b3d84c89A494BD9e",
+    "chainId": 84532
+  },
+  "before": {
+    "verdict": "fail",
+    "checkedAt": "2026-12-08T17:37:36.941Z",
+    "checks": [
+      {
+        "id": "cis8_binding",
+        "result": "fail",
+        "reason": "no CIS-8 binding: no verified Concordium owner is linked to this EVM key",
+        "evidence": "https://ccdexplorer.io/testnet/instance/12801/0"
+      }
+    ]
+  },
+  "ccd": {
+    "preMint": {
+      "url": "https://ajkadri.github.io/lavra-cards/watchtower/cards/b8a7a5c8ba7c5e4a3811fcd67e3357a262e36b5d4783203a9c31b64ddb001ce7.json",
+      "sha256": "b8a7a5c8ba7c5e4a3811fcd67e3357a262e36b5d4783203a9c31b64ddb001ce7"
+    },
+    "registerTx": "9f11ba1667dc5e7aa9a3e60fd8349810a988e989163cdb3e0234bdab6bd965aa",
+    "tokenId": 2033,
+    "tokenAddress": "JyP9YSCzCpZgBZN1a4tHF",
+    "badgeCard": {
+      "url": "https://ajkadri.github.io/lavra-cards/watchtower/cards/562d2adfd33d886d04188997d63faea96b990b19da8861ec8aef68ea123fc82b.json",
+      "sha256": "562d2adfd33d886d04188997d63faea96b990b19da8861ec8aef68ea123fc82b"
+    },
+    "setUriTx": "eab2eb14c776fc1913c0c3802f9d2fd2939cff7400ec8e79966f0894d5403618",
+    "cis8Tx": "8e9699ec0a1f0a15d42bd562d3c3f9235f345c9fb2ad7239d0af0591dca8a7da",
+    "setRefTx": "bd73ad94d590889c605769f5985cce571932da68de0b123ba6787a0faefbae8f"
+  },
+  "after": {
+    "verdict": "pass",
+    "checkedAt": "2026-12-08T17:40:09.343Z",
+    "checks": [
+      {
+        "id": "cis8_binding",
+        "result": "pass",
+        "evidence": "https://ccdexplorer.io/testnet/instance/12801/0",
+        "reason": "full match: key bound under eip155:84532 resolves to agent 2033"
+      },
+      {
+        "id": "verified_owner",
+        "result": "pass",
+        "reason": "Concordium Badge is well formed and matches owner 4JbM64hsmyB6nZMWXxT6b5QJu1j564wH5u66WS4zU5P38Pe5Nh",
+        "evidence": "https://agent-registry-mcp.concordium.com/v1/check-badge/JyP9YSCzCpZgBZN1a4tHF?network=testnet"
+      },
+      {
+        "id": "active",
+        "result": "pass",
+        "reason": "on-chain status is Active",
+        "evidence": "https://agent-registry-indexer.concordium.com/agents/2033/history?network=testnet"
+      },
+      {
+        "id": "card_integrity",
+        "result": "pass",
+        "reason": "served card SHA-256 equals on-chain metadata_hash 562d2adfd33d886d04188997d63faea96b990b19da8861ec8aef68ea123fc82b",
+        "evidence": "https://ajkadri.github.io/lavra-cards/watchtower/cards/562d2adfd33d886d04188997d63faea96b990b19da8861ec8aef68ea123fc82b.json"
+      },
+      {
+        "id": "base_agent_ownership",
+        "result": "pass",
+        "reason": "key is the ownerOf of Base Sepolia agent 11158",
+        "evidence": "https://sepolia.basescan.org/address/0x8004A818BFB912233c491871b3d84c89A494BD9e"
+      }
+    ]
+  }
+}

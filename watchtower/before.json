@@ -1,0 +1,119 @@
+{
+  "watchtower 0xe4c8e62215f68C0130671fD2b422fb4A9509C291 base-agent 11158": {
+    "verdict": "fail",
+    "checks": [
+      {
+        "id": "cis8_binding",
+        "result": "fail",
+        "reason": "no CIS-8 binding: no verified Concordium owner is linked to this EVM key",
+        "evidence": "https://ccdexplorer.io/testnet/instance/12801/0"
+      }
+    ],
+    "checkedAt": "2026-12-08T17:37:36.941Z",
+    "network": "testnet",
+    "input": "0xe4c8e62215f68C0130671fD2b422fb4A9509C291",
+    "crossChain": {
+      "evmAddress": "0xe4c8e62215f68C0130671fD2b422fb4A9509C291",
+      "chainId": 84532,
+      "matchLevel": "none",
+      "bindings": []
+    }
+  },
+  "base agent 1 owner 0x21fdEd74C901129977B8e28C2588595163E1e235": {
+    "verdict": "fail",
+    "checks": [
+      {
+        "id": "cis8_binding",
+        "result": "fail",
+        "reason": "no CIS-8 binding: no verified Concordium owner is linked to this EVM key",
+        "evidence": "https://ccdexplorer.io/testnet/instance/12801/0"
+      }
+    ],
+    "checkedAt": "2026-12-08T17:37:39.315Z",
+    "network": "testnet",
+    "input": "0x21fdEd74C901129977B8e28C2588595163E1e235",
+    "crossChain": {
+      "evmAddress": "0x21fdEd74C901129977B8e28C2588595163E1e235",
+      "chainId": 84532,
+      "matchLevel": "none",
+      "bindings": []
+    }
+  },
+  "base agent 100 owner 0xec94934E6A212CF4f99a78d8fa7dBc525c828741": {
+    "verdict": "fail",
+    "checks": [
+      {
+        "id": "cis8_binding",
+        "result": "fail",
+        "reason": "no CIS-8 binding: no verified Concordium owner is linked to this EVM key",
+        "evidence": "https://ccdexplorer.io/testnet/instance/12801/0"
+      }
+    ],
+    "checkedAt": "2026-12-08T17:37:40.628Z",
+    "network": "testnet",
+    "input": "0xec94934E6A212CF4f99a78d8fa7dBc525c828741",
+    "crossChain": {
+      "evmAddress": "0xec94934E6A212CF4f99a78d8fa7dBc525c828741",
+      "chainId": 84532,
+      "matchLevel": "none",
+      "bindings": []
+    }
+  },
+  "base agent 10961 owner 0xadC09cC01afa8ef87a91E15Bacc69dB83935bD81": {
+    "verdict": "unknown",
+    "checks": [
+      {
+        "id": "cis8_binding",
+        "result": "pass",
+        "evidence": "https://ccdexplorer.io/testnet/instance/12801/0",
+        "reason": "full match: key bound under eip155:84532 resolves to agent 1561"
+      },
+      {
+        "id": "verified_owner",
+        "result": "unknown",
+        "reason": "badge verifier could not fetch the card that we could",
+        "evidence": "https://agent-registry-mcp.concordium.com/v1/check-badge/JyP9UMnid3x7mKFDLRFZ2?network=testnet"
+      },
+      {
+        "id": "active",
+        "result": "pass",
+        "reason": "on-chain status is Active",
+        "evidence": "https://agent-registry-indexer.concordium.com/agents/1561/history?network=testnet"
+      },
+      {
+        "id": "card_integrity",
+        "result": "pass",
+        "reason": "served card SHA-256 equals on-chain metadata_hash c4d66f0ec03f108105b03f74d5c401afd3fa1303c7958ca03657de0ad9a33dc6",
+        "evidence": "https://quorrel.vercel.app/cards/base-sepolia/10961.json"
+      },
+      {
+        "id": "base_agent_ownership",
+        "result": "pass",
+        "reason": "key is the ownerOf of Base Sepolia agent 10961",
+        "evidence": "https://sepolia.basescan.org/address/0x8004A818BFB912233c491871b3d84c89A494BD9e"
+      }
+    ],
+    "checkedAt": "2026-12-08T17:37:41.961Z",
+    "network": "testnet",
+    "input": "0xadC09cC01afa8ef87a91E15Bacc69dB83935bD81",
+    "crossChain": {
+      "evmAddress": "0xadC09cC01afa8ef87a91E15Bacc69dB83935bD81",
+      "chainId": 84532,
+      "matchLevel": "full",
+      "bindings": [
+        {
+          "namespace": "eip155:84532",
+          "owner": "3RVKKrXFsrfXAfLfUR4C1ySvB1bjcHKKnUNLmdCaoqEcbsiHC7",
+          "status": "Active"
+        }
+      ]
+    },
+    "agent": {
+      "tokenId": "1561",
+      "tokenAddress": "JyP9UMnid3x7mKFDLRFZ2",
+      "owner": "3RVKKrXFsrfXAfLfUR4C1ySvB1bjcHKKnUNLmdCaoqEcbsiHC7",
+      "wallet": "3RVKKrXFsrfXAfLfUR4C1ySvB1bjcHKKnUNLmdCaoqEcbsiHC7",
+      "cardSha256": "c4d66f0ec03f108105b03f74d5c401afd3fa1303c7958ca03657de0ad9a33dc6"
+    }
+  }
+}
