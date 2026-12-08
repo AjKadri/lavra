@@ -9,6 +9,11 @@ import { INDEXER_URL, NETWORK, TIMEOUT_MS } from './config.ts';
 import type { Check, Report } from './types.ts';
 
 export const SCAN_CONCURRENCY = 4;
+/** The hosted registry MCP starts failing ("chain RPC failed") above roughly 15 calls a second: start at most one agent per this many ms. */
+export const SCAN_SPACING_MS = Number(process.env.LAVRA_SCAN_SPACING_MS ?? 400);
+const RETRY_WAITS_MS = [10_000, 30_000, 60_000];
+/** Unknown because a dependency failed (not because the agent is broken): worth asking again later. */
+const dependencyFailed = (r: Report) => r.verdict === 'unknown' && r.checks.some((c) => c.result === 'unknown' && /unavailable|RPC|timed out|HTTP 5\d\d|HTTP 429/i.test(c.reason));
 
 export function initScanTables(db: DatabaseSync) {
   db.exec(`CREATE TABLE IF NOT EXISTS scans (
@@ -61,6 +66,9 @@ export interface ScanOptions {
   list?: () => Promise<string[]>;
   check?: (id: string) => Promise<Report>;
   concurrency?: number;
+  spacingMs?: number;
+  retryWaitsMs?: number[];
+  sleep?: (ms: number) => Promise<void>;
   log?: (line: string) => void;
 }
 
@@ -79,13 +87,24 @@ export async function runScan(db: DatabaseSync, deps: Deps, opts: ScanOptions = 
     log(`scan ${scanId}: ${ids.length} agents, ${opts.concurrency ?? SCAN_CONCURRENCY} at a time`);
     const check = opts.check ?? ((id: string) => checkAgent(id, deps));
     const insert = db.prepare('INSERT OR REPLACE INTO scan_results VALUES (?, ?, ?, ?, ?, ?, ?)');
-    let next = 0, done = 0;
+    const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+    const spacing = opts.spacingMs ?? SCAN_SPACING_MS;
+    let next = 0, done = 0, gate = Promise.resolve();
+    const paced = () => { const turn = gate; gate = turn.then(() => sleep(spacing)); return turn; };
+    const once = async (id: string): Promise<Report> => {
+      await paced();
+      try { return await check(id); }
+      catch (e) { return { verdict: 'unknown', checks: [{ id: 'resolution', result: 'unknown', reason: `unavailable: ${(e as Error).message}`, evidence: null }], checkedAt: new Date().toISOString(), network: 'testnet', input: id }; }
+    };
     const worker = async () => {
       while (next < ids.length) {
         const id = ids[next++];
-        let report: Report;
-        try { report = await check(id); }
-        catch (e) { report = { verdict: 'unknown', checks: [{ id: 'resolution', result: 'unknown', reason: (e as Error).message, evidence: null }], checkedAt: new Date().toISOString(), network: 'testnet', input: id }; }
+        let report = await once(id);
+        for (const wait of opts.retryWaitsMs ?? RETRY_WAITS_MS) {
+          if (!dependencyFailed(report)) break;
+          await sleep(wait);
+          report = await once(id);
+        }
         const status = report.checks.find((c) => c.id === 'active')?.reason.replace('on-chain status is ', '') ?? null;
         insert.run(scanId, id, report.verdict, status, report.agent?.cardSha256 ?? null, JSON.stringify(reasonsOf(report.checks)), report.checkedAt);
         if (++done % 100 === 0) log(`scan ${scanId}: ${done}/${ids.length}`);

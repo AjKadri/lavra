@@ -14,7 +14,7 @@ export interface HistoryStore {
 export function openHistory(file: string, keepDays = 30): HistoryStore {
   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
-  db.exec(`PRAGMA journal_mode = WAL;
+  db.exec(`PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 10000;
     CREATE TABLE IF NOT EXISTS checks (
       id INTEGER PRIMARY KEY, checked_at TEXT NOT NULL, input TEXT NOT NULL, token_id TEXT,
       verdict TEXT NOT NULL, card_sha256 TEXT, report TEXT NOT NULL);

@@ -25,6 +25,7 @@ services:
       CHECKER_OWNER_ADDRESS: 36kPRW68sAnUx9HV949dTWNydj3dZSnMeE3aFZgFw54LQGGRUh   # public account address, not a secret
       LAVRA_RATE_PER_MINUTE: "30"
       LAVRA_SECOND_OPINION_DAILY_CCD: "0.05"
+      LAVRA_SCAN_EVERY_HOURS: "20"   # first scan 1 min after start, then every 20 h, in the background
     secrets:
       - checker_key
       - lavra_token

@@ -16,7 +16,7 @@ test('one pass, never more than 4 checks at once, every agent stored', async () 
   const db = new DatabaseSync(':memory:');
   let now = 0, peak = 0;
   const check = async (id: string) => { now++; peak = Math.max(peak, now); await new Promise((r) => setTimeout(r, 5)); now--; return report(id, 'pass', 'aa'); };
-  await runScan(db, {} as Deps, { list: async () => Array.from({ length: 30 }, (_, i) => String(i)), check, log: () => {} });
+  await runScan(db, {} as Deps, { list: async () => Array.from({ length: 30 }, (_, i) => String(i)), check, log: () => {}, spacingMs: 0, retryWaitsMs: [] });
   assert.equal(peak, 4);
   assert.equal(scanSummary(db).scan?.total, 30);
   assert.deepEqual(scanSummary(db).verdicts, { pass: 30 });
@@ -24,7 +24,7 @@ test('one pass, never more than 4 checks at once, every agent stored', async () 
 
 test('a check that throws is stored as unknown, and the scan still finishes', async () => {
   const db = new DatabaseSync(':memory:');
-  await runScan(db, {} as Deps, { list: async () => ['1', '2'], check: async (id) => { if (id === '2') throw new Error('MCP down'); return report(id, 'pass', 'aa'); }, log: () => {} });
+  await runScan(db, {} as Deps, { list: async () => ['1', '2'], check: async (id) => { if (id === '2') throw new Error('MCP down'); return report(id, 'pass', 'aa'); }, log: () => {}, spacingMs: 0, retryWaitsMs: [] });
   assert.deepEqual(scanSummary(db).verdicts, { pass: 1, unknown: 1 });
 });
 
@@ -38,8 +38,8 @@ test('observed changes: card hash or status changed between two scans; unreadabl
     '4': report('4', 'unknown', null),                    // card unreachable this time: not a change
     '5': report('5', 'pass', 'ee'),                       // new
   };
-  await runScan(db, {} as Deps, { list: async () => Object.keys(first), check: async (id) => first[id], log: () => {} });
-  await runScan(db, {} as Deps, { list: async () => Object.keys(second), check: async (id) => second[id], log: () => {} });
+  await runScan(db, {} as Deps, { list: async () => Object.keys(first), check: async (id) => first[id], log: () => {}, spacingMs: 0, retryWaitsMs: [] });
+  await runScan(db, {} as Deps, { list: async () => Object.keys(second), check: async (id) => second[id], log: () => {}, spacingMs: 0, retryWaitsMs: [] });
   const changes = scanSummary(db).changes.map((c) => `${c.tokenId}: ${c.what.join(', ')}`);
   assert.deepEqual(changes, ['2: card changed', '3: status Active -> Revoked', '5: newly registered']);
   assert.equal(scanHistory(db, '2').length, 2);
@@ -52,4 +52,15 @@ test('reasons are short labels, one per problem', () => {
     { id: 'active', result: 'fail', reason: 'on-chain status is Revoked', evidence: null },
     { id: 'card_integrity', result: 'not_anchored', reason: 'no hash anchored', evidence: null },
   ]), ['card changed since anchoring (hash mismatch)', "card carries another agent's badge", 'revoked', 'no card hash anchored on chain']);
+});
+
+test('an agent that is unknown because a dependency failed is asked again', async () => {
+  const db = new DatabaseSync(':memory:');
+  let calls = 0;
+  const flaky = async (id: string) => (++calls < 3
+    ? { ...report(id, 'unknown', null), checks: [{ id: 'resolution' as const, result: 'unknown' as const, reason: 'registry MCP unavailable: chain RPC failed', evidence: null }] }
+    : report(id, 'pass', 'aa'));
+  await runScan(db, {} as Deps, { list: async () => ['1'], check: flaky, log: () => {}, spacingMs: 0, retryWaitsMs: [1, 1, 1] });
+  assert.equal(calls, 3);
+  assert.deepEqual(scanSummary(db).verdicts, { pass: 1 });
 });
