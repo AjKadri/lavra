@@ -58,13 +58,16 @@ npm run test:acceptance   # live testnet; these assert on real agents, whose own
 
 - [Paid signed verdict over x402](https://ccdexplorer.io/testnet/transaction/510fded51f2ba85a0bfb7a06579e1fdb6b4df54bf7eb59c3fdfddd542a6d77c0): 0.01 CCD for `GET /check/1566/signed` on the live site; the returned verdict's signature verifies against the checker account's keys on chain. The checker sponsored the 6.66 CCD network fee
 
-Not done yet: a run from our agent on its server, observed changes (they need a second scan), a declared-change seal, the Base approval case.
+- **Base approval case.** Watchtower ([source](https://github.com/AjKadri/watchtower-agent), [live](https://watchtower.ajkadri.dev/)) was registered on Base during the hackathon, on 8 Dec 2026: Base Sepolia ERC-8004 agent 11158, [registration](https://sepolia.basescan.org/tx/0x8c8ffe9be8d8c2366e4b5b1699718ad31d9236a5fb5a6ef555c3c50afc314574). Before any link, Lavra refused its key ("no CIS-8 binding"), as it did real Base agents 1 and 100. We then registered it on Concordium as agent 2033 ([register](https://ccdexplorer.io/testnet/transaction/9f11ba1667dc5e7aa9a3e60fd8349810a988e989163cdb3e0234bdab6bd965aa), [badge card](https://ccdexplorer.io/testnet/transaction/eab2eb14c776fc1913c0c3802f9d2fd2939cff7400ec8e79966f0894d5403618)), bound its Base key under `eip155:84532` in CIS-8 ([key](https://ccdexplorer.io/testnet/transaction/8e9699ec0a1f0a15d42bd562d3c3f9235f345c9fb2ad7239d0af0591dca8a7da), [external reference](https://ccdexplorer.io/testnet/transaction/bd73ad94d590889c605769f5985cce571932da68de0b123ba6787a0faefbae8f)), and Lavra approved it: CIS-8 full match, badge valid, card matches, key owns Base agent 11158. Outputs: [`watchtower/before.txt`](watchtower/before.txt), [`watchtower/after.txt`](watchtower/after.txt)
+- **Declared build.** Agent 1570's card now carries its build: SHA-256 hashes of its public profile's files and its model name, nothing else ([`setAgentURI`](https://ccdexplorer.io/testnet/transaction/00c2b53f8d2fa65f86281803e8234eae54953362c9277b7f1a88eca59c59ef2b)). Lavra shows the re-anchoring as a "Declared change" with its time
+
+Not done yet: observed changes across scans (they need a second full scan), and saying *what* a declared change changed.
 
 ## Limits
 
 - It judges public surfaces: registry, badge, card. It cannot see what an agent does inside.
 - A `pass` is a statement about now. Owners can change their card or revoke at any time, and the registry indexer can lag.
-- `payTo` differing from the registered wallet is a warning only.
+- In the checker, `payTo` differing from the registered wallet is a warning; our paying agent refuses it unless the owner pinned that payout address.
 - Looking up an EVM address reads the whole CIS-8 contract, which will not scale.
 - The checker can spend only when it holds a key, only on vet402 verdicts, and only for callers with its token.
 - On our server, Hermes runs as root on the same host as the checker, so it can read the checker's key and token files. The key is testnet-only and the checker can spend it only on vet402 verdicts, capped at 0.01 CCD each.
