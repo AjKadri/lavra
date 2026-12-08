@@ -1,6 +1,7 @@
 // lavra seal: one command, run on the Mac, that declares the current build of Hermes's public profile on chain.
 //   node --env-file=.env scripts/seal.ts --remote root@2.29.11.26            (add --dry-run to stop before publishing and signing)
-// 1. reads hashes (never contents) of the lavra-public profile over YOUR ssh: skills, SOUL.md, config.yaml, model name
+// 1. reads, over YOUR ssh, only the SHA-256 of each build file of the lavra-public profile (skills, SOUL.md, config.yaml)
+//    and the model name. No contents, file names, paths, sizes or provider leave the VPS.
 // 2. builds a content-addressed agent-build/v1 manifest
 // 3. publishes the manifest and agent 1570's card with the manifest as a card extension (lavra-cards, GitHub Pages)
 // 4. calls setAgentURI on agent 1570, signed by the operator key (testnet)
@@ -24,7 +25,7 @@ const state = JSON.parse(readFileSync(stateFile, 'utf8'));
 const owner = process.env.OPERATOR_ADDRESS, key = process.env.OPERATOR_PRIVATE_KEY;
 if (!owner || !key || owner !== state.owner) throw new Error('OPERATOR_ADDRESS / OPERATOR_PRIVATE_KEY missing, or not the owner of agent 1570');
 
-// Runs on the VPS: prints sha256 and size of each build file, and the model lines. File contents never leave the VPS.
+// Runs on the VPS: prints a sorted list of file SHA-256s and the model name, nothing else. Paths stay on the VPS.
 const remote = `
 import hashlib, json, os, re
 root = os.path.expanduser('~/.hermes/profiles/${values.profile}')
@@ -35,20 +36,22 @@ for rel in ['config.yaml', 'SOUL.md']:
     if os.path.isfile(p): files.append(rel)
 for d, _, names in os.walk(os.path.join(root, 'skills')):
     for n in names: files.append(os.path.relpath(os.path.join(d, n), root))
-out = []
-for rel in sorted(files):
-    b = open(os.path.join(root, rel), 'rb').read()
-    out.append({'path': rel, 'sha256': hashlib.sha256(b).hexdigest(), 'bytes': len(b)})
+out = sorted(hashlib.sha256(open(os.path.join(root, rel), 'rb').read()).hexdigest() for rel in files)
 cfg = open(os.path.join(root, 'config.yaml')).read() if os.path.isfile(os.path.join(root, 'config.yaml')) else ''
 m = re.search(r'^model:\\n((?:[ \\t]+.*\\n?)*)', cfg, re.M)
-model = dict(re.findall(r'^[ \\t]+(default|provider):[ \\t]*"?([^"\\n#]+?)"?[ \\t]*$', m.group(1), re.M)) if m else {}
-print(json.dumps({'files': out, 'model': model}))
+model = dict(re.findall(r'^[ \\t]+(default|provider):[ \\t]*"?([^"\\n#]+?)"?[ \\t]*$', m.group(1), re.M)).get('default') if m else None
+if not model: raise SystemExit('no model.default in config.yaml')
+print(json.dumps({'fileSha256': out, 'model': model}))
 `;
 const read = JSON.parse(execFileSync('ssh', [values.remote, 'python3', '-'], { input: remote, encoding: 'utf8' }));
-const manifest = { type: 'agent-build/v1', agent: { network: NETWORK, tokenId: state.tokenId }, profile: values.profile, model: read.model, files: read.files };
+if (!Array.isArray(read.fileSha256) || !read.fileSha256.every((h: unknown) => typeof h === 'string' && /^[0-9a-f]{64}$/.test(h)) || typeof read.model !== 'string' || Object.keys(read).length !== 2)
+  throw new Error('the VPS answered something other than hashes and a model name; nothing published');
+// Only hashes and the model name: anyone holding the profile can recompute the set; nobody else learns its layout.
+const manifest = { type: 'agent-build/v1', agent: { network: NETWORK, tokenId: state.tokenId }, model: read.model, fileSha256: read.fileSha256 };
 const manifestJson = `${canonicalJson(manifest)}\n`;
 const manifestHash = sha256(manifestJson);
-console.log(`manifest ${manifestHash}: ${read.files.length} files, model ${JSON.stringify(read.model)}`);
+console.log(`manifest ${manifestHash}:`);
+console.log(manifestJson);
 if (state.seal?.manifestSha256 === manifestHash) { console.log('nothing changed since the last seal; nothing published or signed'); process.exit(0); }
 
 const current = await (await fetch(state.badgeCard.url)).text();
@@ -56,8 +59,8 @@ const card = JSON.parse(current);
 const exts = (card.capabilities.extensions ?? []).filter((e: any) => e.uri !== EXT);
 const sealedAt = new Date().toISOString();
 const manifestPath = `hermes/manifests/${manifestHash}.json`;
-exts.push({ uri: EXT, description: 'Declared build of this agent: hashes of its skills and model config', required: false,
-  params: { manifestSha256: manifestHash, manifest: `https://ajkadri.github.io/lavra-cards/${manifestPath}`, sealedAt, files: read.files.length, model: read.model } });
+exts.push({ uri: EXT, description: 'Declared build of this agent: SHA-256 hashes of its build files and its model name', required: false,
+  params: { manifestSha256: manifestHash, manifest: `https://ajkadri.github.io/lavra-cards/${manifestPath}`, sealedAt, model: read.model } });
 card.capabilities.extensions = exts;
 const cardJson = JSON.stringify(card, null, 2);
 const cardHash = sha256(cardJson);
