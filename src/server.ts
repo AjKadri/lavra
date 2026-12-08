@@ -11,6 +11,9 @@ import { readSecret } from './secrets.ts';
 import { agentHistory } from './indexer.ts';
 import { runScan, scanHistory, scanRunning, scanSummary } from './scan.ts';
 import { appPage, landingPage, scanPage } from './web.ts';
+import type { AccountSigner } from '@concordium/web-sdk';
+import { createPaidApp, type PaidAppOptions } from './x402/server.ts';
+import { signReport } from './signed.ts';
 
 export interface ServerOptions {
   /** Callers presenting this bearer token may make the checker spend on a paid second opinion. */
@@ -20,12 +23,14 @@ export interface ServerOptions {
   /** Peers whose X-Forwarded-For is believed (see client-ip.ts). */
   trustedPeer?: (peer: string) => boolean;
   history?: HistoryStore;
+  /** The paid route GET /check/:agentRef/signed (x402), present only when the checker holds its key. */
+  paid?: Omit<PaidAppOptions, 'route'> & { account: string; signer: AccountSigner; maxPayments: number };
 }
 
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 export function createApp(deps: Deps = liveDeps(), freshDeps: () => Deps = () => liveDeps({ fresh: true }),
-  { buyToken, perMinute = 30, trustedPeer = trustedPeers(), history }: ServerOptions = {}) {
+  { buyToken, perMinute = 30, trustedPeer = trustedPeers(), history, paid }: ServerOptions = {}) {
   const app = express();
   app.disable('x-powered-by');
   const hits = new Map<string, number>();
@@ -53,6 +58,32 @@ export function createApp(deps: Deps = liveDeps(), freshDeps: () => Deps = () =>
     }
     return true;
   };
+  if (paid) {
+    app.use(createPaidApp({
+      ...paid,
+      route: {
+        path: '/check/:agentRef/signed',
+        description: 'Lavra verdict, signed by the checker account',
+        before: (req, res, next) => {
+          if (!gate(req, res)) return;
+          if (!req.get('payment-signature') && paid.store.count() >= paid.maxPayments) {
+            res.status(503).json({ error: 'the paid route has reached its payment limit for now; free checks still work', network: NETWORK });
+            return;
+          }
+          next();
+        },
+        handler: async (req, res) => {
+          try {
+            const report = await checkAgent(String(req.params.agentRef), freshDeps(), {});
+            try { history?.record(report); } catch { /* history is best effort */ }
+            res.json(await signReport(report, paid.account, paid.signer));
+          } catch (e) {
+            res.status(e instanceof BadInput ? 400 : 500).json({ error: (e as Error).message, network: NETWORK });
+          }
+        },
+      },
+    }));
+  }
   app.get('/events/:tokenId', async (req, res) => {
     if (!/^\d{1,18}$/.test(req.params.tokenId)) { res.status(400).json({ error: 'token id must be a number', network: NETWORK }); return; }
     if (!gate(req, res)) return;
@@ -100,8 +131,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const secondOpinion = liveSecondOpinion({ address: process.env.CHECKER_OWNER_ADDRESS, key, ledgerDir: `${dataDir}/second-opinion` });
   const history = openHistory(`${dataDir}/lavra.sqlite`);
   const spends = Boolean(buyToken && key && process.env.CHECKER_OWNER_ADDRESS);
+  const paid = key && process.env.CHECKER_OWNER_ADDRESS ? await paidRoute(process.env.CHECKER_OWNER_ADDRESS, key, dataDir) : undefined;
   createApp({ ...liveDeps(), secondOpinion }, () => ({ ...liveDeps({ fresh: true }), secondOpinion }),
-    { buyToken, perMinute: Number(process.env.LAVRA_RATE_PER_MINUTE ?? 30), history })
+    { buyToken, perMinute: Number(process.env.LAVRA_RATE_PER_MINUTE ?? 30), history, paid })
     .listen(port, host, () => console.log(`lavra checker (${NETWORK}) on http://${host}:${port}; data in ${dataDir}; ${spends ? 'may buy vet402 verdicts for token holders' : 'never spends'}`));
   // Background registry scan: never on a request path. Starts a minute after boot if the last one is older than the interval.
   const everyHours = Number(process.env.LAVRA_SCAN_EVERY_HOURS ?? 24);
@@ -114,4 +146,34 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     setTimeout(due, 60_000).unref();
     setInterval(due, 3_600_000).unref();
   }
+}
+
+/** x402 exact on Concordium testnet with our own in-process facilitator. The checker account is payee AND fee sponsor. */
+async function paidRoute(account: string, key: string, dataDir: string): Promise<ServerOptions['paid']> {
+  const { x402Facilitator } = await import('@x402/core/facilitator');
+  const { CONCORDIUM_TESTNET_CAIP2, toConcordiumFacilitatorSigner } = await import('@x402/concordium');
+  const { ExactConcordiumScheme } = await import('@x402/concordium/exact/facilitator');
+  const { buildBasicAccountSigner, TransactionHash } = await import('@concordium/web-sdk');
+  const { ConcordiumGRPCNodeClient, credentials } = await import('@concordium/web-sdk/nodejs');
+  const { createStore } = await import('./x402/store.ts');
+  const { GRPC } = await import('./config.ts');
+  const facilitator = new x402Facilitator().register(CONCORDIUM_TESTNET_CAIP2, new ExactConcordiumScheme({
+    signer: toConcordiumFacilitatorSigner(account, key, { host: GRPC.host, port: GRPC.port, useTls: true }),
+  }));
+  const chain = new ConcordiumGRPCNodeClient(GRPC.host, GRPC.port, credentials.createSsl());
+  return {
+    facilitator: { verify: (p, r) => facilitator.verify(p, r), settle: (p, r) => facilitator.settle(p, r), getSupported: async () => facilitator.getSupported() as any },
+    payTo: account,
+    amount: process.env.LAVRA_SIGNED_PRICE_MICROCCD || '10000', // 0.01 CCD
+    store: createStore(`${dataDir}/paid-checks.json`),
+    txStatus: async (hash) => {
+      try {
+        const st: any = await chain.getBlockItemStatus(TransactionHash.fromHexString(hash));
+        if (st.status !== 'finalized') return 'unknown';
+        return st.outcome.summary.transactionType === 'failed' ? 'failed' : 'paid';
+      } catch { return 'unknown'; }
+    },
+    account, signer: buildBasicAccountSigner(key),
+    maxPayments: Number(process.env.LAVRA_PAID_MAX_PAYMENTS ?? 50), // each costs the checker about 5.6 CCD in fees
+  };
 }

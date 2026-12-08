@@ -105,3 +105,15 @@ test('settlement that was never submitted can be retried', async () => {
   assert.equal((await s.pay(s.header(1), 'k5')).status, 200);
   s.server.close();
 });
+
+test('signed verdict: the signature covers the canonical report and verifies with the signing key', async () => {
+  const { signReport, canonicalJson } = await import('../src/signed.ts');
+  const { buildBasicAccountSigner } = await import('@concordium/web-sdk');
+  const { createHash, randomBytes } = await import('node:crypto');
+  const key = randomBytes(32).toString('hex');
+  const report = { verdict: 'pass', checks: [], checkedAt: 'now', network: 'testnet', input: '7' } as any;
+  const s = await signReport(report, PAYER, buildBasicAccountSigner(key));
+  assert.equal(s.signature.message, `lavra-verdict:v1:${createHash('sha256').update(canonicalJson(report)).digest('hex')}`);
+  // One ed25519 signature (64 bytes, hex) for credential 0, key 0. Verified against the chain by scripts/buy-signed.ts.
+  assert.ok(typeof (s.signature.signature as any)[0][0] === 'string' && (s.signature.signature as any)[0][0].length === 128);
+});

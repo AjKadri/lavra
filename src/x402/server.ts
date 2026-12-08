@@ -15,13 +15,28 @@ export interface PaidAppOptions {
   store: Store;
   /** For payments whose finalization we did not see. */
   txStatus: (hash: string) => Promise<'paid' | 'failed' | 'unknown'>;
+  /** The paid route. Default: the M0 test ping. */
+  route?: PaidRoute;
+}
+
+export interface PaidRoute {
+  /** Express path, e.g. /check/:agentRef/signed */
+  path: string;
+  description: string;
+  /** Runs before the paywall: may refuse (rate limit, daily cap) without asking for payment. */
+  before?: express.RequestHandler;
+  handler: express.RequestHandler;
 }
 
 export const PAID_PATH = '/paid/ping';
+const PING: PaidRoute = {
+  path: PAID_PATH, description: 'Lavra x402 ping',
+  handler: (_req, res) => { res.json({ ok: true, message: 'paid content from the Lavra x402 test endpoint', network: 'testnet' }); },
+};
 
 export const fingerprint = (paymentPayload: any) => createHash('sha256').update(JSON.stringify(paymentPayload?.payload?.signedTransaction ?? paymentPayload)).digest('hex');
 
-export function createPaidApp({ facilitator, payTo, amount, store, txStatus }: PaidAppOptions) {
+export function createPaidApp({ facilitator, payTo, amount, store, txStatus, route = PING }: PaidAppOptions) {
   // Record what happens at settlement, because that is the moment money moves.
   const recording: FacilitatorClient = {
     getSupported: () => facilitator.getSupported(),
@@ -41,7 +56,7 @@ export function createPaidApp({ facilitator, payTo, amount, store, txStatus }: P
 
   const requirements = { scheme: 'exact', network, payTo, price: { asset: 'CCD', amount }, maxTimeoutSeconds: 300 } as const;
   const resourceServer = new x402ResourceServer(recording).register(network, new ExactConcordiumScheme());
-  const paywall = paymentMiddleware({ [`GET ${PAID_PATH}`]: { accepts: requirements, description: 'Lavra x402 ping', mimeType: 'application/json' } }, resourceServer);
+  const paywall = paymentMiddleware({ [`GET ${route.path}`]: { accepts: requirements, description: route.description, mimeType: 'application/json' } }, resourceServer);
 
   const deliver = (res: Response, record: PaymentRecord) => {
     res.set('x-idempotent-replay', 'true').set('content-type', 'application/json; charset=utf-8');
@@ -100,8 +115,6 @@ export function createPaidApp({ facilitator, payTo, amount, store, txStatus }: P
 
   const app = express();
   app.disable('x-powered-by');
-  app.get(PAID_PATH, (req, res, next) => { idempotency(req, res, next).catch(next); }, (_req, res) => {
-    res.json({ ok: true, message: 'paid content from the Lavra x402 test endpoint', network: 'testnet' });
-  });
+  app.get(route.path, route.before ?? ((_q, _s, next) => next()), (req, res, next) => { idempotency(req, res, next).catch(next); }, route.handler);
   return app;
 }

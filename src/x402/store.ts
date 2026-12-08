@@ -30,6 +30,8 @@ export function createStore(file: string | null) {
     findByKey: (resource: string, key: string) => [...records].find(([, r]) => r.idempotencyKey === key && r.resource === resource),
     set(id: string, record: PaymentRecord) { records.set(id, record); save(); },
     delete(id: string) { records.delete(id); save(); },
+    /** Payments settled or being settled; each one cost the sponsor a network fee. */
+    count: () => records.size,
   };
 }
 export type Store = ReturnType<typeof createStore>;
