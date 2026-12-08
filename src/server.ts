@@ -33,6 +33,8 @@ export function createApp(deps: Deps = liveDeps(), freshDeps: () => Deps = () =>
   { buyToken, perMinute = 30, trustedPeer = trustedPeers(), history, paid }: ServerOptions = {}) {
   const app = express();
   app.disable('x-powered-by');
+  // Only for req.protocol (https behind Caddy, used in x402 resource URLs). The rate limit never reads req.ip.
+  app.set('trust proxy', (addr: string) => trustedPeer(addr.replace(/^::ffff:/i, '')));
   const hits = new Map<string, number>();
   let window = 0;
   const limited = (key: string) => {
