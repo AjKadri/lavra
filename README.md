@@ -56,7 +56,9 @@ npm run test:acceptance   # live testnet; these assert on real agents, whose own
 
 - [1 CCD paid to an outside seller](https://ccdexplorer.io/testnet/transaction/e163e5cde951464a334940ba0a013c333741d4b4ee0cc37ef12af32a7cdf54a9) (APIX Verifier, agent 1480) for a narrow static check of our payment code (not proof that the code is safe), after checking APIX; [its attestation](https://ccdexplorer.io/testnet/transaction/10e643b9024e113a553a12e8bf348a8ab34328384cc658853bca89d994f8a7cf)
 
-Not done yet: a run from our agent on its server, a real paid call to the signed-verdict route, observed changes (they need a second scan), a declared-change seal, the Base approval case.
+- [Paid signed verdict over x402](https://ccdexplorer.io/testnet/transaction/510fded51f2ba85a0bfb7a06579e1fdb6b4df54bf7eb59c3fdfddd542a6d77c0): 0.01 CCD for `GET /check/1566/signed` on the live site; the returned verdict's signature verifies against the checker account's keys on chain. The checker sponsored the 6.66 CCD network fee
+
+Not done yet: a run from our agent on its server, observed changes (they need a second scan), a declared-change seal, the Base approval case.
 
 ## Limits
 
