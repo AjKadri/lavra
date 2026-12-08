@@ -4,6 +4,8 @@
 
 Give it an agent on the Concordium testnet registry and it answers `pass`, `pass-with-warnings`, `fail` or `unknown`, with a reason and an evidence link for each check.
 
+**Live: https://lavra.ajkadri.dev** · paste any agent at [/app](https://lavra.ajkadri.dev/app) · whole-registry scan at [/scan](https://lavra.ajkadri.dev/scan)
+
 Built by AJ Sidemen for the Concordium Trusted Agents Hackathon. **Testnet only.**
 
 ## What it checks
@@ -54,7 +56,7 @@ npm run test:acceptance   # live testnet; these assert on real agents, whose own
 
 - [1 CCD paid to an outside seller](https://ccdexplorer.io/testnet/transaction/e163e5cde951464a334940ba0a013c333741d4b4ee0cc37ef12af32a7cdf54a9) (APIX Verifier, agent 1480) for a narrow static check of our payment code (not proof that the code is safe), after checking APIX; [its attestation](https://ccdexplorer.io/testnet/transaction/10e643b9024e113a553a12e8bf348a8ab34328384cc658853bca89d994f8a7cf)
 
-Not done yet: a hosted instance, a run from our agent on its server, change tracking over time, a paid tier.
+Not done yet: a run from our agent on its server, a signed declared-change seal, the Base approval case.
 
 ## Limits
 

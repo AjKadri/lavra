@@ -24,8 +24,9 @@ test('one pass, never more than 4 checks at once, every agent stored', async () 
 
 test('a check that throws is stored as unknown, and the scan still finishes', async () => {
   const db = new DatabaseSync(':memory:');
-  await runScan(db, {} as Deps, { list: async () => ['1', '2'], check: async (id) => { if (id === '2') throw new Error('MCP down'); return report(id, 'pass', 'aa'); }, log: () => {}, spacingMs: 0, retryWaitsMs: [] });
-  assert.deepEqual(scanSummary(db).verdicts, { pass: 1, unknown: 1 });
+  const ids = Array.from({ length: 10 }, (_, i) => String(i));
+  await runScan(db, {} as Deps, { list: async () => ids, check: async (id) => { if (id === '2') throw new Error('MCP down'); return report(id, 'pass', 'aa'); }, log: () => {}, spacingMs: 0, retryWaitsMs: [] });
+  assert.deepEqual(scanSummary(db).verdicts, { pass: 9, unknown: 1 });
 });
 
 test('observed changes: card hash or status changed between two scans; unreadable cards are not changes', async () => {
@@ -63,4 +64,15 @@ test('an agent that is unknown because a dependency failed is asked again', asyn
   await runScan(db, {} as Deps, { list: async () => ['1'], check: flaky, log: () => {}, spacingMs: 0, retryWaitsMs: [1, 1, 1] });
   assert.equal(calls, 3);
   assert.deepEqual(scanSummary(db).verdicts, { pass: 1 });
+});
+
+test('a scan that is mostly unknown is not reported and does not count as done', async () => {
+  const { lastUsableScanAt } = await import('../src/scan.ts');
+  const db = new DatabaseSync(':memory:');
+  const down = async (id: string) => ({ ...report(id, 'unknown', null), checks: [{ id: 'resolution' as const, result: 'unknown' as const, reason: 'x', evidence: null }] });
+  await runScan(db, {} as Deps, { list: async () => ['1', '2', '3'], check: down, log: () => {}, spacingMs: 0, retryWaitsMs: [] });
+  assert.equal(scanSummary(db).scan, null);
+  assert.equal(lastUsableScanAt(db), null);
+  await runScan(db, {} as Deps, { list: async () => ['1', '2', '3'], check: async (id) => report(id, 'pass', 'aa'), log: () => {}, spacingMs: 0, retryWaitsMs: [] });
+  assert.equal(scanSummary(db).scan?.id, 2);
 });

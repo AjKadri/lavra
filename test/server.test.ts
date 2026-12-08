@@ -114,3 +114,9 @@ test('history survives a restart (SQLite file)', async () => {
   assert.equal(reopened.recent('7').length, 1);
   reopened.close();
 });
+
+test('the /app page script is valid JavaScript', async () => {
+  const { appPage } = await import('../src/web.ts');
+  const js = appPage().split('<script>')[1].split('</script>')[0];
+  assert.doesNotThrow(() => new Function(js));
+});

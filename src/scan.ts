@@ -120,6 +120,20 @@ export async function runScan(db: DatabaseSync, deps: Deps, opts: ScanOptions = 
   } finally { running = false; }
 }
 
+/** A scan where more than this share of agents could not be checked says more about our dependencies than the registry. */
+export const MAX_UNKNOWN_SHARE = 0.2;
+
+/** Finished scans that are complete enough to report, newest first. */
+function usableScans(db: DatabaseSync, limit: number): any[] {
+  return (db.prepare(`SELECT s.id, s.started_at AS startedAt, s.finished_at AS finishedAt, s.total,
+      (SELECT COUNT(*) FROM scan_results r WHERE r.scan_id = s.id AND r.verdict = 'unknown') AS unknowns
+    FROM scans s WHERE s.finished_at IS NOT NULL ORDER BY s.id DESC`).all() as any[])
+    .filter((s) => s.total > 0 && s.unknowns / s.total <= MAX_UNKNOWN_SHARE).slice(0, limit);
+}
+
+/** When the last usable scan finished; null if there is none (then a new scan is due). */
+export const lastUsableScanAt = (db: DatabaseSync): string | null => { initScanTables(db); return usableScans(db, 1)[0]?.finishedAt ?? null; };
+
 export interface ScanSummary {
   network: 'testnet';
   scan: { id: number; startedAt: string; finishedAt: string; total: number } | null;
@@ -132,7 +146,7 @@ export interface ScanSummary {
 
 export function scanSummary(db: DatabaseSync): ScanSummary {
   initScanTables(db);
-  const finished = db.prepare('SELECT id, started_at AS startedAt, finished_at AS finishedAt, total FROM scans WHERE finished_at IS NOT NULL ORDER BY id DESC LIMIT 2').all() as any[];
+  const finished = usableScans(db, 2);
   const [last, prev] = finished;
   const empty: ScanSummary = { network: 'testnet', scan: null, running, verdicts: {}, reasons: [], previous: null, changes: [] };
   if (!last) return empty;

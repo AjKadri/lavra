@@ -9,7 +9,7 @@ import { callerOf, trustedPeers } from './client-ip.ts';
 import { type HistoryStore, openHistory } from './history-store.ts';
 import { readSecret } from './secrets.ts';
 import { agentHistory } from './indexer.ts';
-import { runScan, scanHistory, scanRunning, scanSummary } from './scan.ts';
+import { lastUsableScanAt, runScan, scanHistory, scanRunning, scanSummary } from './scan.ts';
 import { appPage, landingPage, scanPage } from './web.ts';
 import type { AccountSigner } from '@concordium/web-sdk';
 import { createPaidApp, type PaidAppOptions } from './x402/server.ts';
@@ -141,7 +141,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const everyHours = Number(process.env.LAVRA_SCAN_EVERY_HOURS ?? 24);
   if (everyHours > 0) {
     const due = () => {
-      const last = scanSummary(history.db).scan?.finishedAt;
+      const last = lastUsableScanAt(history.db); // a scan that was mostly unknown does not count
       if (scanRunning() || (last && Date.now() - Date.parse(last) < everyHours * 3_600_000)) return;
       runScan(history.db, liveDeps()).catch((e) => console.error('scan failed:', (e as Error).message));
     };

@@ -91,23 +91,38 @@ const esc=(s)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':
 const link=(u)=>u&&/^https:\\/\\//.test(u)?'<a href="'+esc(u)+'" rel="noopener">evidence</a>':'';
 const ago=(t)=>{const s=(Date.now()-Date.parse(t))/1000;return s<3600?Math.round(s/60)+' min ago':s<86400?Math.round(s/3600)+' h ago':Math.round(s/86400)+' days ago'};
 const label={'pass-with-warnings':'pass with warnings'};
+const BUSY='Too many checks from your network right now. Try again in a minute.';
+function explain(c,r){const t=c.reason||'',id=r.agent?r.agent.tokenId:null;
+  if(c.id==='base_agent_ownership'&&/owns no agent/.test(t))return 'This key is linked to Concordium agent '+id+', but it owns no agent on Base Sepolia, and no Base agent id was given to confirm it controls one. Add the Base agent id to check that too.';
+  if(c.id==='base_agent_ownership')return 'Lavra could not read the Base registry just now, so it cannot confirm this key controls the Base agent.';
+  if(c.id==='resolution'&&/owns \d+ agents/.test(t))return 'This account owns several agents. Check one of them by its token id.';
+  if(c.id==='resolution')return 'Lavra could not reach a service it needs (the registry or its indexer). Nothing was found wrong with the agent; it simply could not be checked. Try again in a minute.';
+  if(c.id==='card_integrity')return 'The agent\\'s card could not be fetched just now (slow or failing server), so Lavra cannot confirm it still matches what was anchored on chain.';
+  if(c.id==='verified_owner')return /changed between/.test(t)?'The card changed while Lavra was checking it, so the badge result cannot be trusted. Try again.':'The badge could not be verified just now (the verifier or the card did not answer).';
+  if(c.id==='active')return 'The registry did not give a clear status for this agent.';
+  if(c.id==='payment_destination')return 'The account you are about to pay is not the wallet this agent registered. That may be how the seller works, or a sign of payment redirection. Confirm with the seller before paying large amounts.';
+  if(c.id==='second_opinion'&&/no delivery history/.test(t))return 'vet402 has no record of this seller delivering what it was paid for, so there is no second opinion either way.';
+  if(c.id==='second_opinion')return 'The second opinion from vet402 could not be obtained or did not check out.';
+  return '';}
 async function run(agent,payTo){
   out.innerHTML='<p class="muted">Checking '+esc(agent)+' on Concordium testnet…</p>';
-  const q=payTo?'?payTo='+encodeURIComponent(payTo):'';
-  let r;try{const res=await fetch('/check/'+encodeURIComponent(agent)+q);r=await res.json();if(!res.ok){out.innerHTML='<p class="fail">'+esc(r.error||('HTTP '+res.status))+'</p>';return}}catch(e){out.innerHTML='<p class="unknown">Lavra could not be reached.</p>';return}
+  const sp=new URLSearchParams();if(payTo)sp.set('payTo',payTo);const ba=new URL(location.href).searchParams.get('baseAgent');if(ba)sp.set('baseAgent',ba);const q=sp.toString()?'?'+sp:'';
+  let r;try{const res=await fetch('/check/'+encodeURIComponent(agent)+q);if(res.status===429){out.innerHTML='<p class="warning">'+BUSY+'</p>';return}r=await res.json().catch(()=>({}));if(!res.ok){out.innerHTML='<p class="fail">'+esc(r.error||('Lavra answered HTTP '+res.status))+'</p>';return}}catch(e){out.innerHTML='<p class="unknown">Lavra could not be reached. Check your connection and try again.</p>';return}
   let h='<h2><span class="v '+r.verdict+'">'+esc(label[r.verdict]||r.verdict)+'</span> '+esc(r.input)+'</h2>';
   if(r.agent)h+='<p class="small muted">Agent '+esc(r.agent.tokenId)+' · <span class="mono">'+esc(r.agent.tokenAddress)+'</span> · owner <span class="mono">'+esc(r.agent.owner)+'</span> · checked '+esc(r.checkedAt)+'</p>';
   if(r.crossChain)h+='<p class="small">Cross-chain match: <b>'+esc(r.crossChain.matchLevel)+'</b> for <span class="mono">'+esc(r.crossChain.evmAddress)+'</span></p>';
+  const notes=r.checks.filter(c=>c.result!=='pass').map(c=>explain(c,r)).filter(Boolean);
+  if(notes.length&&r.verdict!=='fail')h+='<div class="box"><b>'+(r.verdict==='unknown'?'Why this is unknown':'What the warnings mean')+'</b>'+notes.map(n=>'<p class="small">'+esc(n)+'</p>').join('')+'<p class="small muted">Unknown is never treated as a pass: an agent that pays on Lavra\\'s word should not pay on an unknown.</p></div>';
   h+='<table><tr><th>Check</th><th>Result</th><th>Reason</th><th></th></tr>'+r.checks.map(c=>'<tr><td>'+esc(c.id.replace(/_/g,' '))+'</td><td class="'+c.result+'"><b>'+esc(c.result.replace('_',' '))+'</b></td><td>'+esc(c.reason)+'</td><td>'+link(c.evidence)+'</td></tr>').join('')+'</table>';
   out.innerHTML=h+'<div id="hist"><p class="muted small">Loading history…</p></div>';
   if(!r.agent)return $('#hist').remove();
   const id=r.agent.tokenId;
-  const [ev,hi]=await Promise.all([fetch('/events/'+id).then(x=>x.json()).catch(()=>null),fetch('/history/'+id).then(x=>x.json()).catch(()=>null)]);
+  const get=(u)=>fetch(u).then(x=>x.status===429?{busy:true}:x.json()).catch(()=>null);const [ev,hi]=await Promise.all([get('/events/'+id),get('/history/'+id)]);
   let g='<h2>History</h2>';
   if(ev&&ev.events){const d=ev.events.filter(e=>e.name==='URIUpdated').pop();
     if(d)g+='<p><b>Declared change, '+esc(ago(d.timestamp))+'</b>: the owner re-anchored the card on chain at '+esc(d.timestamp)+'.</p>';
     g+='<h3 class="small muted">On chain (CIS-8004 events)</h3><table>'+ev.events.slice().reverse().map(e=>'<tr><td>'+esc(e.name)+'</td><td>'+esc(e.timestamp||'')+'</td><td class="small">'+esc(e.agentUri||e.reason||e.wallet||'')+'</td><td><a href="https://ccdexplorer.io/testnet/transaction/'+esc(e.txHash)+'">tx</a></td></tr>').join('')+'</table>'}
-  else g+='<p class="unknown small">On-chain history unavailable right now.</p>';
+  else g+='<p class="unknown small">'+(ev&&ev.busy?BUSY:'On-chain history is unavailable right now.')+'</p>';
   if(hi&&hi.scans&&hi.scans.length)g+='<h3 class="small muted">Seen by Lavra\\'s registry scans</h3><table>'+hi.scans.map(s=>'<tr><td>'+esc(s.checkedAt)+'</td><td class="'+s.verdict+'">'+esc(s.verdict)+'</td><td class="mono">'+esc((s.cardSha256||'').slice(0,16))+'</td><td class="small">'+esc(s.reasons.join('; '))+'</td></tr>').join('')+'</table>';
   if(hi&&hi.checks&&hi.checks.length)g+='<p class="small muted">Checked '+hi.checks.length+' time(s) through Lavra recently; last '+esc(hi.checks[0].checkedAt)+'.</p>';
   $('#hist').innerHTML=g;
