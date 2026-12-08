@@ -1,11 +1,12 @@
 /** Sign locally and submit a registry payload returned by an MCP `build_*` tool. Testnet only. */
 import { AccountAddress, buildBasicAccountSigner, CcdAmount, ContractAddress, Energy, Parameter, ReceiveName, Transaction, TransactionHash } from '@concordium/web-sdk';
 import { ConcordiumGRPCNodeClient, credentials } from '@concordium/web-sdk/nodejs';
-import { CIS8004, explorer, GRPC, NETWORK } from './config.ts';
+import { CIS8, CIS8004, explorer, GRPC, NETWORK } from './config.ts';
 
 export async function submit(built: any, account: { address: string; privateKey: string }) {
   const c = built.contract_address;
-  if (built.network !== NETWORK || c.index !== CIS8004.index || c.subindex !== CIS8004.subindex) {
+  const known = [CIS8004, CIS8].some((k) => c.index === k.index && c.subindex === k.subindex);
+  if (built.network !== NETWORK || !known) {
     throw new Error(`refusing payload for ${built.network} <${c.index},${c.subindex}>`);
   }
   const client = new ConcordiumGRPCNodeClient(GRPC.host, GRPC.port, credentials.createSsl());
