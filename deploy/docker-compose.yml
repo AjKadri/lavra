@@ -1,0 +1,53 @@
+# Lavra checker on the shared VPS. Run from this folder:  docker compose -p lavra up -d
+# Reachable only on the host's loopback; the public reaches it through the host's Caddy.
+name: lavra
+
+services:
+  lavra:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: lavra-checker:local
+    restart: unless-stopped
+    user: "10001:10001"
+    mem_limit: 512m
+    memswap_limit: 512m          # same as mem_limit: no extra swap
+    read_only: true              # the only writable places are the data volume and /tmp
+    tmpfs:
+      - /tmp:size=16m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:8787:8787"    # never a bare "8787:8787": Docker would bypass UFW
+    environment:
+      NODE_OPTIONS: --max-old-space-size=384
+      CHECKER_OWNER_ADDRESS: 36kPRW68sAnUx9HV949dTWNydj3dZSnMeE3aFZgFw54LQGGRUh   # public account address, not a secret
+      LAVRA_RATE_PER_MINUTE: "30"
+      LAVRA_SECOND_OPINION_DAILY_CCD: "0.05"
+    secrets:
+      - checker_key
+      - lavra_token
+    volumes:
+      - lavra-data:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+# Plain Compose bind-mounts these files and keeps their owner and mode: chown 10001:10001, chmod 400.
+secrets:
+  checker_key:
+    file: ${LAVRA_SECRETS_DIR:-/opt/lavra/secrets}/checker.key
+  lavra_token:
+    file: ${LAVRA_SECRETS_DIR:-/opt/lavra/secrets}/lavra_token
+
+volumes:
+  lavra-data:

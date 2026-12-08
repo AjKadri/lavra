@@ -1,10 +1,16 @@
 **/node_modules
 **/.env
+**/.env.*
 .git
 .claude
 data
 notes
 keys
+deploy
 *.key
 *.export
 spikes
+test
+bin
+scripts
+hermes

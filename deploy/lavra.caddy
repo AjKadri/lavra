@@ -1,0 +1,6 @@
+# Lavra checker. Copied to /etc/caddy/lavra.caddy and imported from /etc/caddy/Caddyfile.
+# No trusted_proxies on purpose: Caddy then ignores any X-Forwarded-For a client sends and sets its own.
+lavra.ajkadri.dev {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8787
+}

@@ -45,7 +45,7 @@ npm run test:acceptance   # live testnet; these assert on real agents, whose own
 - `hermes-pay/` how our agent pays: check, capped decision, re-check, pay, receipt. Published on its own as [lavra-hermes-pay](https://github.com/AjKadri/lavra-hermes-pay)
 - `hermes/`, `scripts/` the registration of our agent's public profile
 - `spikes/` throwaway experiments from the first day, kept as a record
-- `Dockerfile`, `render.yaml` hosting
+- `Dockerfile`, `deploy/` hosting: Docker Compose behind the host's Caddy
 
 ## On testnet so far
 
