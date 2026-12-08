@@ -1,5 +1,4 @@
 {
-  "_status": "DRAFT: wording not approved yet. Nothing is published or registered until it is.",
   "name": "Watchtower",
   "description": "Investigates a configured Base protocol upgrade at the exact block it happened and returns deterministic evidence with a browser-verifiable receipt. Read-only; it never declares an upgrade safe.",
   "endpoint": "https://watchtower.ajkadri.dev/",
