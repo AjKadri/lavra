@@ -92,7 +92,9 @@ const link=(u)=>u&&/^https:\\/\\//.test(u)?'<a href="'+esc(u)+'" rel="noopener">
 const ago=(t)=>{const s=(Date.now()-Date.parse(t))/1000;return s<3600?Math.round(s/60)+' min ago':s<86400?Math.round(s/3600)+' h ago':Math.round(s/86400)+' days ago'};
 const label={'pass-with-warnings':'pass with warnings'};
 const BUSY='Too many checks from your network right now. Try again in a minute.';
+const REGISTRY_DOWN=/registry (MCP|indexer) unavailable|chain RPC failed|Too Many Requests/i;
 function explain(c,r){const t=c.reason||'',id=r.agent?r.agent.tokenId:null;
+  if(c.result==='unknown'&&REGISTRY_DOWN.test(t))return 'Concordium\\'s registry service is temporarily unavailable; try again shortly. Nothing was found wrong with the agent, but an unknown is never a pass.';
   if(c.id==='base_agent_ownership'&&/owns no agent/.test(t))return 'This key is linked to Concordium agent '+id+', but it owns no agent on Base Sepolia, and no Base agent id was given to confirm it controls one. Add the Base agent id to check that too.';
   if(c.id==='base_agent_ownership')return 'Lavra could not read the Base registry just now, so it cannot confirm this key controls the Base agent.';
   if(c.id==='resolution'&&/owns \d+ agents/.test(t))return 'This account owns several agents. Check one of them by its token id.';
@@ -112,6 +114,7 @@ async function run(agent,payTo){
   if(r.agent)h+='<p class="small muted">Agent '+esc(r.agent.tokenId)+' · <span class="mono">'+esc(r.agent.tokenAddress)+'</span> · owner <span class="mono">'+esc(r.agent.owner)+'</span> · checked '+esc(r.checkedAt)+'</p>';
   if(r.crossChain)h+='<p class="small">Cross-chain match: <b>'+esc(r.crossChain.matchLevel)+'</b> for <span class="mono">'+esc(r.crossChain.evmAddress)+'</span></p>';
   const notes=r.checks.filter(c=>c.result!=='pass').map(c=>explain(c,r)).filter(Boolean);
+  const uniq=[...new Set(notes)];notes.length=0;notes.push(...uniq);
   if(notes.length&&r.verdict!=='fail')h+='<div class="box"><b>'+(r.verdict==='unknown'?'Why this is unknown':'What the warnings mean')+'</b>'+notes.map(n=>'<p class="small">'+esc(n)+'</p>').join('')+'<p class="small muted">Unknown is never treated as a pass: an agent that pays on Lavra\\'s word should not pay on an unknown.</p></div>';
   h+='<table><tr><th>Check</th><th>Result</th><th>Reason</th><th></th></tr>'+r.checks.map(c=>'<tr><td>'+esc(c.id.replace(/_/g,' '))+'</td><td class="'+c.result+'"><b>'+esc(c.result.replace('_',' '))+'</b></td><td>'+esc(c.reason)+'</td><td>'+link(c.evidence)+'</td></tr>').join('')+'</table>';
   out.innerHTML=h+'<div id="hist"><p class="muted small">Loading history…</p></div>';
@@ -142,7 +145,9 @@ export function scanPage(s: ScanSummary): string {
 <div class="box"><h3 class="pass">${v('pass') + v('pass-with-warnings')}</h3><p class="small muted">pass</p></div>
 <div class="box"><h3 class="fail">${v('fail')}</h3><p class="small muted">fail at least one check</p></div>
 <div class="box"><h3 class="unknown">${v('unknown')}</h3><p class="small muted">could not be checked (counted separately)</p></div></div>
-<h2>Why agents fail</h2><p class="small muted">An agent can fail for several reasons, so these add up to more than the failures.</p>
+<h2>Why agents fail</h2><p class="small muted">Each failing agent counted once, under its most basic problem (revoked first, then a missing card, a changed card, and so on). These add up to the ${v('fail')} failures.</p>
+<table><tr><th>Main reason</th><th>Agents</th></tr>${s.breakdown.map((r) => `<tr><td>${esc(r.reason)}</td><td>${r.agents}</td></tr>`).join('')}</table>
+<h2>Every problem found</h2><p class="small muted">An agent can have several problems, so these add up to more than the failures.</p>
 <table><tr><th>Reason</th><th>Agents</th></tr>${s.reasons.map((r) => `<tr><td>${esc(r.reason)}</td><td>${r.agents}</td></tr>`).join('')}</table>
 <h2>Observed changes</h2>
 ${s.previous ? `<p class="small muted">Between scan ${s.previous.id} (finished ${esc(s.previous.finishedAt)}) and scan ${s.scan.id}: the served card's hash or the on-chain status changed. Seen from outside, without the owner's help.</p>

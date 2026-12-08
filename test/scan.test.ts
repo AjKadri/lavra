@@ -76,3 +76,18 @@ test('a scan that is mostly unknown is not reported and does not count as done',
   await runScan(db, {} as Deps, { list: async () => ['1', '2', '3'], check: async (id) => report(id, 'pass', 'aa'), log: () => {}, spacingMs: 0, retryWaitsMs: [] });
   assert.equal(scanSummary(db).scan?.id, 2);
 });
+
+test('breakdown counts each failing agent once, by its most basic problem, and sums to the failures', async () => {
+  const db = new DatabaseSync(':memory:');
+  const f = (id: string, checks: Report['checks']) => ({ ...report(id, 'fail', 'aa'), checks });
+  const reps: Record<string, Report> = {
+    '1': f('1', [{ id: 'active', result: 'fail', reason: 'on-chain status is Revoked', evidence: null }, { id: 'card_integrity', result: 'fail', reason: 'card mismatch: x', evidence: null }]),
+    '2': f('2', [{ id: 'verified_owner', result: 'fail', reason: 'badge invalid: badge is missing required field `tokenAddress`', evidence: null }]),
+    '3': f('3', [{ id: 'card_integrity', result: 'fail', reason: 'card mismatch: x', evidence: null }]),
+  };
+  for (let i = 4; i < 10; i++) reps[String(i)] = report(String(i), 'pass', 'aa');
+  await runScan(db, {} as Deps, { list: async () => Object.keys(reps), check: async (id) => reps[id], log: () => {}, spacingMs: 0, retryWaitsMs: [] });
+  const s = scanSummary(db);
+  assert.deepEqual(Object.fromEntries(s.breakdown.map((b) => [b.reason, b.agents])), { revoked: 1, 'legacy or incomplete badge': 1, 'card changed since anchoring (hash mismatch)': 1 });
+  assert.equal(s.breakdown.reduce((n, b) => n + b.agents, 0), s.verdicts.fail);
+});

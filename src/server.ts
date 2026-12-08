@@ -46,7 +46,7 @@ export function createApp(deps: Deps = liveDeps(), freshDeps: () => Deps = () =>
   };
   app.get('/health', (_req, res) => { res.json({ ok: true, network: NETWORK }); });
   const html = (res: express.Response, body: string) => res.set('cache-control', 'no-cache').type('html').send(body);
-  const emptySummary = () => ({ network: 'testnet' as const, scan: null, running: scanRunning(), verdicts: {}, reasons: [], previous: null, changes: [] });
+  const emptySummary = () => ({ network: 'testnet' as const, scan: null, running: scanRunning(), verdicts: {}, reasons: [], breakdown: [], previous: null, changes: [] });
   const summary = () => (history ? scanSummary(history.db) : emptySummary());
   app.get('/', (_req, res) => html(res, landingPage(summary())));
   app.get('/app', (_req, res) => html(res, appPage()));

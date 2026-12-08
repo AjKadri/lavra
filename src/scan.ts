@@ -21,6 +21,8 @@ export function initScanTables(db: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS scan_results (
       scan_id INTEGER NOT NULL, token_id TEXT NOT NULL, verdict TEXT NOT NULL, status TEXT, card_sha256 TEXT,
       reasons TEXT NOT NULL, checked_at TEXT NOT NULL, PRIMARY KEY (scan_id, token_id));`);
+  // Added 8 Dec: the raw checks that did not pass, so labels can be recomputed and errors reported verbatim.
+  if (!(db.prepare('PRAGMA table_info(scan_results)').all() as any[]).some((c) => c.name === 'checks')) db.exec('ALTER TABLE scan_results ADD COLUMN checks TEXT');
 }
 
 /** One short label per thing that is wrong, so counts across 1,500 agents are readable. */
@@ -39,7 +41,8 @@ export function reasonsOf(checks: Check[]): string[] {
     } else if (c.id === 'verified_owner') {
       label = /no badge can be read|no agent_uri on chain/.test(r) ? 'no badge (card not readable)'
         : /does not match the on-chain token address/.test(r) ? "card carries another agent's badge"
-        : /no Concordium badge|badge_present|missing required/.test(r) ? 'no valid Concordium badge'
+        : /missing required field/.test(r) ? 'legacy or incomplete badge'
+        : /no Concordium badge|badge_present/.test(r) ? 'no Concordium badge'
         : c.result === 'unknown' ? 'badge not verifiable (unknown)' : 'badge invalid';
     } else if (c.id === 'active') label = c.result === 'fail' ? 'revoked' : 'status unknown';
     else if (c.id === 'agent_exists') label = 'not in the registry';
@@ -86,7 +89,7 @@ export async function runScan(db: DatabaseSync, deps: Deps, opts: ScanOptions = 
     const ids = await (opts.list ?? listAgentIds)();
     log(`scan ${scanId}: ${ids.length} agents, ${opts.concurrency ?? SCAN_CONCURRENCY} at a time`);
     const check = opts.check ?? ((id: string) => checkAgent(id, deps));
-    const insert = db.prepare('INSERT OR REPLACE INTO scan_results VALUES (?, ?, ?, ?, ?, ?, ?)');
+    const insert = db.prepare('INSERT OR REPLACE INTO scan_results (scan_id, token_id, verdict, status, card_sha256, reasons, checked_at, checks) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
     const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
     const spacing = opts.spacingMs ?? SCAN_SPACING_MS;
     let next = 0, done = 0, gate = Promise.resolve();
@@ -106,7 +109,7 @@ export async function runScan(db: DatabaseSync, deps: Deps, opts: ScanOptions = 
           report = await once(id);
         }
         const status = report.checks.find((c) => c.id === 'active')?.reason.replace('on-chain status is ', '') ?? null;
-        insert.run(scanId, id, report.verdict, status, report.agent?.cardSha256 ?? null, JSON.stringify(reasonsOf(report.checks)), report.checkedAt);
+        insert.run(scanId, id, report.verdict, status, report.agent?.cardSha256 ?? null, JSON.stringify(reasonsOf(report.checks)), report.checkedAt, JSON.stringify(report.checks.filter((c) => c.result !== 'pass')));
         if (++done % 100 === 0) log(`scan ${scanId}: ${done}/${ids.length}`);
       }
     };
@@ -134,12 +137,21 @@ function usableScans(db: DatabaseSync, limit: number): any[] {
 /** When the last usable scan finished; null if there is none (then a new scan is due). */
 export const lastUsableScanAt = (db: DatabaseSync): string | null => { initScanTables(db); return usableScans(db, 1)[0]?.finishedAt ?? null; };
 
+/** For public numbers: each failing agent counted once, under its most basic problem. */
+export const PRIMARY_ORDER = ['revoked', 'card missing or not public', 'no card URL on chain', 'card changed since anchoring (hash mismatch)',
+  'no card hash anchored on chain', 'no badge (card not readable)', 'no Concordium badge', 'legacy or incomplete badge', "card carries another agent's badge", 'badge invalid', 'not in the registry'];
+export function primaryReason(labels: string[]): string {
+  return PRIMARY_ORDER.find((r) => labels.includes(r)) ?? labels.find((l) => !/unknown|could not/.test(l)) ?? 'other';
+}
+
 export interface ScanSummary {
   network: 'testnet';
   scan: { id: number; startedAt: string; finishedAt: string; total: number } | null;
   running: boolean;
   verdicts: Record<string, number>;
   reasons: { reason: string; agents: number }[];
+  /** Failing agents, each counted once under its primary reason: sums to verdicts.fail. */
+  breakdown: { reason: string; agents: number }[];
   previous: { id: number; finishedAt: string } | null;
   changes: { tokenId: string; what: string[]; before: { verdict: string; status: string | null; card: string | null }; after: { verdict: string; status: string | null; card: string | null } }[];
 }
@@ -148,12 +160,15 @@ export function scanSummary(db: DatabaseSync): ScanSummary {
   initScanTables(db);
   const finished = usableScans(db, 2);
   const [last, prev] = finished;
-  const empty: ScanSummary = { network: 'testnet', scan: null, running, verdicts: {}, reasons: [], previous: null, changes: [] };
+  const empty: ScanSummary = { network: 'testnet', scan: null, running, verdicts: {}, reasons: [], breakdown: [], previous: null, changes: [] };
   if (!last) return empty;
   const verdicts = Object.fromEntries((db.prepare('SELECT verdict, COUNT(*) AS n FROM scan_results WHERE scan_id = ? GROUP BY verdict').all(last.id) as any[]).map((r) => [r.verdict, r.n]));
   const counts = new Map<string, number>();
-  for (const r of db.prepare('SELECT reasons FROM scan_results WHERE scan_id = ?').all(last.id) as any[]) {
-    for (const reason of JSON.parse(r.reasons)) counts.set(reason, (counts.get(reason) ?? 0) + 1);
+  const primary = new Map<string, number>();
+  for (const r of db.prepare('SELECT verdict, reasons, checks FROM scan_results WHERE scan_id = ?').all(last.id) as any[]) {
+    const labels: string[] = r.checks ? reasonsOf(JSON.parse(r.checks)) : JSON.parse(r.reasons);
+    for (const reason of labels) counts.set(reason, (counts.get(reason) ?? 0) + 1);
+    if (r.verdict === 'fail') { const p = primaryReason(labels); primary.set(p, (primary.get(p) ?? 0) + 1); }
   }
   const changes: ScanSummary['changes'] = [];
   if (prev) {
@@ -175,6 +190,7 @@ export function scanSummary(db: DatabaseSync): ScanSummary {
     scan: { id: last.id, startedAt: last.startedAt, finishedAt: last.finishedAt, total: last.total },
     verdicts,
     reasons: [...counts].map(([reason, agents]) => ({ reason, agents })).sort((a, b) => b.agents - a.agents),
+    breakdown: [...primary].map(([reason, agents]) => ({ reason, agents })).sort((a, b) => b.agents - a.agents),
     previous: prev ? { id: prev.id, finishedAt: prev.finishedAt } : null,
     changes: changes.sort((a, b) => Number(a.tokenId) - Number(b.tokenId)),
   };
