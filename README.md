@@ -63,5 +63,6 @@ Not done yet: a hosted instance, a run from our agent on its server, change trac
 - `payTo` differing from the registered wallet is a warning only.
 - Looking up an EVM address reads the whole CIS-8 contract, which will not scale.
 - The checker can spend only when it holds a key, only on vet402 verdicts, and only for callers with its token.
+- On our server, Hermes runs as root on the same host as the checker, so it can read the checker's key and token files. The key is testnet-only and the checker can spend it only on vet402 verdicts, capped at 0.01 CCD each.
 
 MIT licence.
