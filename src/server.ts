@@ -1,4 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import express from 'express';
 import { pathToFileURL } from 'node:url';
 import { checkAgent, type Deps, liveDeps } from './check.ts';
@@ -14,6 +15,8 @@ import { appPage, landingPage, scanPage } from './web.ts';
 import type { AccountSigner } from '@concordium/web-sdk';
 import { createPaidApp, type PaidAppOptions } from './x402/server.ts';
 import { signReport } from './signed.ts';
+
+const OG_PNG = readFileSync(new URL('./assets/og.png', import.meta.url));
 
 export interface ServerOptions {
   /** Callers presenting this bearer token may make the checker spend on a paid second opinion. */
@@ -51,6 +54,7 @@ export function createApp(deps: Deps = liveDeps(), freshDeps: () => Deps = () =>
   app.get('/', (_req, res) => html(res, landingPage(summary())));
   app.get('/app', (_req, res) => html(res, appPage()));
   app.get('/scan', (_req, res) => html(res, scanPage(summary())));
+  app.get('/og.png', (_req, res) => { res.set('cache-control', 'public, max-age=86400').type('png').send(OG_PNG); });
   app.get('/scan.json', (_req, res) => { res.json(summary()); });
   const gate = (req: express.Request, res: express.Response) => {
     const caller = callerOf(req.socket.remoteAddress, req.headers['x-forwarded-for'], trustedPeer);

@@ -54,3 +54,41 @@ test('an agent that exists never shows the not-found message', async () => {
   const html = await render({ ...base, verdict: 'fail', agent, checks: [check('active', 'fail', 'on-chain status is Revoked')] });
   assert.doesNotMatch(html, /check for a typo/);
 });
+
+const verdictCases: [string, RegExp, RegExp][] = [
+  ['pass', /All checks passed\./, /class="v pass">pass</],
+  ['pass-with-warnings', /Passed, with warnings to read/, /class="v pass-with-warnings">pass with warnings</],
+  ['fail', /Do not pay: at least one check failed\./, /class="v fail">fail</],
+  ['unknown', /Treat it as not safe to pay\./, /class="v unknown">unknown</],
+];
+for (const [verdict, says, badge] of verdictCases) {
+  test(`verdict state: ${verdict} gets its own banner, icon and plain sentence`, async () => {
+    const html = await render({ ...base, verdict, agent, registryBlock: { height: 1, readAt: '2026-12-09T09:00:01.250Z' }, checks: [check('active', verdict === 'fail' ? 'fail' : 'pass', 'x')] });
+    assert.match(html, new RegExp(`class="verdict reveal ${verdict}"`));
+    assert.match(html, /<svg class="i"|<svg class=""|<svg viewBox/);
+    assert.match(html, says);
+    assert.match(html, badge);
+  });
+}
+
+test('each check is a row with a result icon and an evidence link only when it is https', async () => {
+  const html = await render({ ...base, verdict: 'pass', agent, checks: [
+    { id: 'active', result: 'pass', reason: 'ok', evidence: 'https://example.org/e' },
+    { id: 'card_integrity', result: 'pass', reason: 'ok', evidence: 'javascript:alert(1)' }] });
+  assert.equal((html.match(/class="row /g) ?? []).length, 2);
+  assert.match(html, /<a href="https:\/\/example\.org\/e" rel="noopener">evidence<\/a>/);
+  assert.doesNotMatch(html, /javascript:/);
+});
+
+test('error states: 429 is a calm warning, a server error and an unreachable service are said plainly', async () => {
+  assert.match(await render({}, 429), /Slow down a moment[\s\S]*Too many checks from your network/);
+  assert.match(await render({ error: 'bad input' }, 400), /Lavra could not run this check[\s\S]*bad input/);
+  assert.match(await render({ error: 'x' }, 500), /Lavra could not run this check/);
+});
+
+test('registry unavailable: unknown explains that nothing was found wrong and never reads as a pass', async () => {
+  const html = await render({ ...base, verdict: 'unknown', agent: undefined, checks: [check('resolution', 'unknown', 'registry MCP unavailable: agent_of: fetch failed')] });
+  assert.match(html, /registry service is temporarily unavailable/);
+  assert.match(html, /class="v unknown">unknown</);
+  assert.doesNotMatch(html, /All checks passed/);
+});
