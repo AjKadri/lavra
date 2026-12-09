@@ -92,3 +92,19 @@ test('registry unavailable: unknown explains that nothing was found wrong and ne
   assert.match(html, /class="v unknown">unknown</);
   assert.doesNotMatch(html, /All checks passed/);
 });
+
+test('a declared change is drawn with the warning triangle, not the unknown question mark', async () => {
+  const js = appPage().split('<script>')[1].split('</script>')[0];
+  const els: Record<string, { innerHTML: string; value: string; addEventListener(): void; remove(): void }> = {};
+  const document = { querySelector: (sel: string) => (els[sel] ??= { innerHTML: '', value: '', addEventListener() {}, remove() {} }) };
+  const fetchStub = async (url: string) => ({ status: 200, ok: true, json: async () =>
+    url.startsWith('/check/') ? { ...base, verdict: 'pass', agent, checks: [check('active', 'pass', 'ok')] }
+      : url.startsWith('/events/') ? { events: [{ name: 'URIUpdated', timestamp: '2026-11-29T13:31:37.830Z', txHash: 'ab' }] } : {} });
+  new Function('document', 'location', 'fetch', 'history', js)(document, { href: 'https://lavra.example/app?agent=7' }, fetchStub, { pushState() {} });
+  await new Promise((r) => setTimeout(r, 60));
+  const m = els['#hist'].innerHTML.match(/Declared change[\s\S]*/)!;
+  const box = els['#hist'].innerHTML.split('Declared change')[0];
+  assert.match(box, /M12 4l9 16H3z/);
+  assert.doesNotMatch(box, /M9\.5 9a2\.5/);
+  assert.ok(m);
+});

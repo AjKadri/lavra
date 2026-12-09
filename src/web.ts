@@ -158,7 +158,7 @@ const link=(u)=>u&&/^https:\\/\\//.test(u)?'<a href="'+esc(u)+'" rel="noopener">
 const ago=(t)=>{const s=(Date.now()-Date.parse(t))/1000;return s<3600?Math.round(s/60)+' min ago':s<86400?Math.round(s/3600)+' h ago':Math.round(s/86400)+' days ago'};
 const label={'pass-with-warnings':'pass with warnings'};
 const P={pass:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',warn:'<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.4v.2"/>',fail:'<path d="M6 6l12 12M18 6L6 18"/>',unk:'<path d="M9.5 9a2.5 2.5 0 115 0c0 1.8-2.5 2-2.5 4M12 17v.4"/>',na:'<path d="M6 12h12"/>'};
-const KIND={pass:'pass','pass-with-warnings':'warn',warning:'warn',fail:'fail',not_anchored:'fail',unknown:'unk',not_applicable:'na'};
+const KIND={pass:'pass',warn:'warn',fail:'fail',unk:'unk','pass-with-warnings':'warn',warning:'warn',fail:'fail',not_anchored:'fail',unknown:'unk',not_applicable:'na'};
 const ic=(r)=>'<svg class="i" viewBox="0 0 24 24" aria-hidden="true">'+P[KIND[r]||'unk']+'</svg>';
 const SAYS={pass:'All checks passed.','pass-with-warnings':'Passed, with warnings to read before you pay.',fail:'Do not pay: at least one check failed.',unknown:'Could not be checked. Treat it as not safe to pay.'};
 const BUSY='Too many checks from your network right now. Try again in a minute.';
