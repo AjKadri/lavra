@@ -23,6 +23,19 @@ A dependency that is down or slow gives `unknown`, never `pass`.
 
 Every `/check` reply also carries `checkedAt` and, next to it, `registryBlock`: `{ "height", "readAt" }`, the registry node's latest block height read around the check (`null` if it could not be read; it never changes a verdict). A token id that is not in the registry is `fail` with `"reasonCode": "not_found"`, never a pass. Fields are only ever added, so older clients keep working.
 
+## Verify in 2 minutes
+
+No install needed. Each line is a live call against Concordium testnet.
+
+```bash
+curl -s https://lavra.ajkadri.dev/check/1566                 # pass
+curl -s https://lavra.ajkadri.dev/check/1486                 # fail: served card no longer matches its on-chain hash
+curl -s "https://lavra.ajkadri.dev/check/1566?payTo=34hyqL9dYjS1rnLfacRKVFPTZouPACo2waETtVqiVjFuRDpFJc"   # pass-with-warnings: payTo is not the registered wallet
+curl -s https://lavra.ajkadri.dev/check/99999                # fail, reasonCode not_found
+```
+
+Or paste an agent into [/app](https://lavra.ajkadri.dev/app). Every check carries an evidence link; the on-chain side can be confirmed on CCDExplorer, e.g. [agent 1570's card anchoring](https://ccdexplorer.io/testnet/transaction/458f27f925f07097810e63bc502d02521dc0f0f180fd176fa5547f455c12c0f2) or the paid verdict below.
+
 ## Run it
 
 Needs Node 24+.
@@ -51,27 +64,45 @@ npm run test:acceptance   # live testnet; these assert on real agents, whose own
 - `spikes/` throwaway experiments from the first day, kept as a record
 - `Dockerfile`, `deploy/` hosting: Docker Compose behind the host's Caddy
 
-## On testnet so far
+## Hermes: refusal and payment
 
-- [x402 payment over HTTP](https://ccdexplorer.io/testnet/transaction/36f5ddfcd12f6c688a6284683aaecb35ee9eb615cdd4ae45808cc0bef74d1db3) through our own facilitator, retried without a second charge
-- Our Hermes public profile is agent 1570: [registration](https://ccdexplorer.io/testnet/transaction/5c40a3797554f19e15bd90e1ee2be6d76020e1ca111287d83013d8f30d3e2069), [badge card anchored](https://ccdexplorer.io/testnet/transaction/458f27f925f07097810e63bc502d02521dc0f0f180fd176fa5547f455c12c0f2)
+Hermes is our own agent. Before it pays, it asks the checker, refuses on `fail` or `unknown`, and re-checks right before sending. In a run over 30 registry candidates it refused the failing ones with the checker's reason on each, and let one through: [APIX Verifier](https://ccdexplorer.io/testnet/transaction/e163e5cde951464a334940ba0a013c333741d4b4ee0cc37ef12af32a7cdf54a9) (agent 1480), paid 1 CCD for a narrow static check of our payment code (not proof the code is safe); [its attestation](https://ccdexplorer.io/testnet/transaction/10e643b9024e113a553a12e8bf348a8ab34328384cc658853bca89d994f8a7cf). It pays only sellers the owner listed, within per-payment and daily caps, and refuses a payout address that is not the registered wallet unless the owner pinned it. Retrying a request does not charge twice. Code: [lavra-hermes-pay](https://github.com/AjKadri/lavra-hermes-pay).
 
-- [1 CCD paid to an outside seller](https://ccdexplorer.io/testnet/transaction/e163e5cde951464a334940ba0a013c333741d4b4ee0cc37ef12af32a7cdf54a9) (APIX Verifier, agent 1480) for a narrow static check of our payment code (not proof that the code is safe), after checking APIX; [its attestation](https://ccdexplorer.io/testnet/transaction/10e643b9024e113a553a12e8bf348a8ab34328384cc658853bca89d994f8a7cf)
+Paid checks use x402 on Concordium testnet through our own facilitator: [a payment retried without a second charge](https://ccdexplorer.io/testnet/transaction/36f5ddfcd12f6c688a6284683aaecb35ee9eb615cdd4ae45808cc0bef74d1db3), and [a paid signed verdict](https://ccdexplorer.io/testnet/transaction/510fded51f2ba85a0bfb7a06579e1fdb6b4df54bf7eb59c3fdfddd542a6d77c0): 0.01 CCD for `GET /check/1566/signed` on the live site, whose signature verifies against the checker account's keys on chain. The checker sponsored the 6.66 CCD network fee.
 
-- [Paid signed verdict over x402](https://ccdexplorer.io/testnet/transaction/510fded51f2ba85a0bfb7a06579e1fdb6b4df54bf7eb59c3fdfddd542a6d77c0): 0.01 CCD for `GET /check/1566/signed` on the live site; the returned verdict's signature verifies against the checker account's keys on chain. The checker sponsored the 6.66 CCD network fee
+## Drift Seal
 
-- **Base approval case.** Watchtower ([source](https://github.com/AjKadri/watchtower-agent), [live](https://watchtower.ajkadri.dev/)) was registered on Base during the hackathon, on 8 Dec 2026: Base Sepolia ERC-8004 agent 11158, [registration](https://sepolia.basescan.org/tx/0x8c8ffe9be8d8c2366e4b5b1699718ad31d9236a5fb5a6ef555c3c50afc314574). Before any link, Lavra refused its key ("no CIS-8 binding"), as it did real Base agents 1 and 100. We then registered it on Concordium as agent 2033 ([register](https://ccdexplorer.io/testnet/transaction/9f11ba1667dc5e7aa9a3e60fd8349810a988e989163cdb3e0234bdab6bd965aa), [badge card](https://ccdexplorer.io/testnet/transaction/eab2eb14c776fc1913c0c3802f9d2fd2939cff7400ec8e79966f0894d5403618)), bound its Base key under `eip155:84532` in CIS-8 ([key](https://ccdexplorer.io/testnet/transaction/8e9699ec0a1f0a15d42bd562d3c3f9235f345c9fb2ad7239d0af0591dca8a7da), [external reference](https://ccdexplorer.io/testnet/transaction/bd73ad94d590889c605769f5985cce571932da68de0b123ba6787a0faefbae8f)), and Lavra approved it: CIS-8 full match, badge valid, card matches, key owns Base agent 11158. Outputs: [`watchtower/before.txt`](watchtower/before.txt), [`watchtower/after.txt`](watchtower/after.txt)
-- **Declared build.** Agent 1570's card now carries its build: SHA-256 hashes of its public profile's files and its model name, nothing else ([`setAgentURI`](https://ccdexplorer.io/testnet/transaction/00c2b53f8d2fa65f86281803e8234eae54953362c9277b7f1a88eca59c59ef2b)). Lavra shows the re-anchoring as a "Declared change" with its time
+Hermes is agent 1570 ([registration](https://ccdexplorer.io/testnet/transaction/5c40a3797554f19e15bd90e1ee2be6d76020e1ca111287d83013d8f30d3e2069)). Its card now declares its build: SHA-256 hashes of its public profile's files and its model name, nothing else, re-anchored on chain with [`setAgentURI`](https://ccdexplorer.io/testnet/transaction/00c2b53f8d2fa65f86281803e8234eae54953362c9277b7f1a88eca59c59ef2b). Lavra shows the re-anchoring as a "Declared change" with its time. What it does not yet say is *what* changed.
 
-Not done yet: observed changes across scans (they need a second full scan), and saying *what* a declared change changed.
+## Watchtower: before and after
+
+Watchtower ([source](https://github.com/AjKadri/watchtower-agent), [live](https://watchtower.ajkadri.dev/)) is registered on Base Sepolia as ERC-8004 agent 11158 ([registration](https://sepolia.basescan.org/tx/0x8c8ffe9be8d8c2366e4b5b1699718ad31d9236a5fb5a6ef555c3c50afc314574)).
+
+- **Before:** Lavra refused its key: `no CIS-8 binding`, as it did real Base agents 1 and 100 ([`watchtower/before.txt`](watchtower/before.txt)).
+- **Link:** we registered it on Concordium as agent 2033 ([register](https://ccdexplorer.io/testnet/transaction/9f11ba1667dc5e7aa9a3e60fd8349810a988e989163cdb3e0234bdab6bd965aa), [badge card](https://ccdexplorer.io/testnet/transaction/eab2eb14c776fc1913c0c3802f9d2fd2939cff7400ec8e79966f0894d5403618)) and bound its Base key under `eip155:84532` in CIS-8 ([key](https://ccdexplorer.io/testnet/transaction/8e9699ec0a1f0a15d42bd562d3c3f9235f345c9fb2ad7239d0af0591dca8a7da), [external reference](https://ccdexplorer.io/testnet/transaction/bd73ad94d590889c605769f5985cce571932da68de0b123ba6787a0faefbae8f)).
+- **After:** `pass`: CIS-8 full match, badge valid, card matches, key owns Base agent 11158 ([`watchtower/after.txt`](watchtower/after.txt)).
+
+## What the registry scan found
+
+Of **2,102 registered agents** (scan 5, finished 9 Dec 2026 09:04 UTC, testnet), **399 serve a card that is missing (187), was never anchored (178), or changed since anchoring (34)**. Revoked agents (407) are not counted as problems. Overall: 801 pass, 1,239 fail, 62 unknown. 304 more fail on a legacy or incomplete badge, and 4 badges name another agent's address.
+
+**Observed changes, scan 3 to scan 5 (about 20 hours):** 10 outside agents changed their cards (one went from fail to pass), and agent 1549's card disappeared (it now returns 404). 75 agents were newly registered. Evidence and links per agent: [`docs/scan-5-changes.md`](docs/scan-5-changes.md). Live: [/scan](https://lavra.ajkadri.dev/scan).
 
 ## Limits
 
+- Scan counts are what the checker saw at one time; owners can fix or break a card minutes later. The scan diff does not yet count a card going from reachable to 404 (1549 was added by hand).
 - It judges public surfaces: registry, badge, card. It cannot see what an agent does inside.
 - A `pass` is a statement about now. Owners can change their card or revoke at any time, and the registry indexer can lag.
 - In the checker, `payTo` differing from the registered wallet is a warning; our paying agent refuses it unless the owner pinned that payout address.
 - Looking up an EVM address reads the whole CIS-8 contract, which will not scale.
 - The checker can spend only when it holds a key, only on vet402 verdicts, and only for callers with its token.
 - On our server, Hermes runs as root on the same host as the checker, so it can read the checker's key and token files. The key is testnet-only and the checker can spend it only on vet402 verdicts, capped at 0.01 CCD each.
+
+## Roadmap
+
+- Mainnet, with prepaid credits: sponsoring the network fee costs about 5.6 CCD per payment, which a per-check price cannot cover.
+- Say what a declared change changed, and count reachable-to-404 as an observed change.
+- Scheduled scans with a public history of changes.
+- Index the EVM link instead of reading the whole CIS-8 contract.
 
 MIT licence.
