@@ -31,3 +31,14 @@ test('a not_applicable payment check is shown as not applicable, not as a paymen
   assert.match(html, /no payTo given; pass \?payTo=&lt;account&gt; to compare it with the registered wallet/);
   assert.doesNotMatch(html, /payment redirection|What the warnings mean|not the wallet this agent registered/);
 });
+
+test('the page shows the registry block height and when it was read, next to the check time', async () => {
+  const html = await render({ ...base, verdict: 'pass', agent, registryBlock: { height: 51873729, readAt: '2026-12-09T09:00:01.250Z' }, checks: [check('active', 'pass', 'ok')] });
+  assert.match(html, /Checked 2026-12-09T09:00:00\.000Z/);
+  assert.match(html, /registry block height 51,873,729, read 2026-12-09T09:00:01\.250Z/);
+});
+
+test('an old reply without a block height still renders, and says the height is unavailable', async () => {
+  assert.match(await render({ ...base, verdict: 'pass', agent, checks: [check('active', 'pass', 'ok')] }), /registry block height unavailable/);
+  assert.match(await render({ ...base, verdict: 'pass', agent, registryBlock: null, checks: [check('active', 'pass', 'ok')] }), /registry block height unavailable/);
+});

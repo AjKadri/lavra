@@ -30,10 +30,17 @@ export interface ExternalKey {
   public_key_hex: string;
 }
 
+export interface RegistryBlock {
+  height: number;
+  readAt: string;
+}
+
 export interface Report {
   verdict: Verdict;
   checks: Check[];
   checkedAt: string;
+  /** The registry node's latest block height just around the check, and when it was read. null if it could not be read. */
+  registryBlock?: RegistryBlock | null;
   network: 'testnet';
   input: string;
   agent?: { tokenId: string; tokenAddress: string; owner: string; wallet: string | null; cardSha256: string | null };

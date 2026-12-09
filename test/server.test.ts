@@ -120,3 +120,14 @@ test('the /app page script is valid JavaScript', async () => {
   const js = appPage().split('<script>')[1].split('</script>')[0];
   assert.doesNotThrow(() => new Function(js));
 });
+
+test('/check keeps every existing field and adds registryBlock next to checkedAt', async () => {
+  const s = await start({ perMinute: 0 });
+  try {
+    const body: any = await (await fetch(`${s.base}/check/7`)).json();
+    for (const k of ['verdict', 'checks', 'checkedAt', 'network', 'input', 'agent']) assert.ok(k in body, k);
+    assert.ok('registryBlock' in body);
+    assert.deepEqual(body.checks.map((c: any) => c.id), ['verified_owner', 'active', 'card_integrity', 'payment_destination']);
+    assert.equal(body.checks.at(-1).result, 'not_applicable');
+  } finally { s.close(); }
+});

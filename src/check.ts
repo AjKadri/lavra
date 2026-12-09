@@ -7,6 +7,7 @@ import { BadInput, Unavailable } from './errors.ts';
 import type { SecondOpinion } from './second-opinion.ts';
 import { VET402 } from './second-opinion.ts';
 import { createMcp, type McpCall } from './mcp.ts';
+import { createRegistryBlockReader, type ReadRegistryBlock } from './registry-block.ts';
 import { type AgentRef, parseRef } from './refs.ts';
 import type { AgentRecord, Check, CrossChain, Report } from './types.ts';
 
@@ -16,6 +17,8 @@ export interface Deps {
   registrations: ListRegistrations;
   evm: EvmRegistry;
   secondOpinion?: SecondOpinion;
+  /** Reads the registry's latest block height for the report. Optional: without it the report says null. */
+  registryBlock?: ReadRegistryBlock;
 }
 
 /** `fresh` skips the registry cache: use it for the re-check right before money moves. */
@@ -24,6 +27,8 @@ export const liveDeps = ({ fresh = false } = {}): Deps => ({
   fetchCard: createCardFetcher(),
   registrations: createCis8Reader(),
   evm: createEvmRegistry(),
+  // Its own uncached client: the height must be read now, not served from the 30 s cache.
+  registryBlock: createRegistryBlockReader(createMcp({ ttlMs: 0 }), { maxAgeMs: fresh ? 0 : 10_000 }),
 });
 
 export interface CheckOptions {
@@ -43,7 +48,9 @@ const ACCOUNT = /^[1-9A-HJ-NP-Za-km-z]{50}$/;
 export async function checkAgent(input: string, deps: Deps, options: CheckOptions = {}): Promise<Report> {
   const ref = parseRef(input, options);
   if (options.payTo !== undefined && !ACCOUNT.test(options.payTo)) throw new BadInput('payTo must be a Concordium account address');
-  const report: Report = { verdict: 'unknown', checks: [], checkedAt: new Date().toISOString(), network: NETWORK, input };
+  const report: Report = { verdict: 'unknown', checks: [], checkedAt: new Date().toISOString(), registryBlock: null, network: NETWORK, input };
+  // Read alongside the checks; if it fails the report says null. It never changes a verdict.
+  const block = (deps.registryBlock?.() ?? Promise.resolve(null)).catch(() => null);
   try {
     if (ref.kind === 'evm') await checkEvm(ref, deps, report, options.payTo);
     else {
@@ -58,6 +65,7 @@ export async function checkAgent(input: string, deps: Deps, options: CheckOption
     // A failure already proven stays a failure; nothing can become a pass.
     report.verdict = verdictOf(report.checks) === 'fail' ? 'fail' : 'unknown';
   }
+  report.registryBlock = await block;
   if (options.secondOpinion) await addSecondOpinion(deps, report, options.mayBuy === true);
   return report;
 }

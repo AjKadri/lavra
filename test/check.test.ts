@@ -224,3 +224,42 @@ test('card fetches are throttled: never more than 4 at once', async () => {
   assert.ok(peak > 0 && peak <= 4, `peak ${peak}`);
   assert.ok(results.every((r) => r.kind === 'unavailable'), 'a fetch that never answers is unavailable, never ok');
 });
+
+test('every report carries the registry block height and when it was read; a failed read gives null and changes nothing', async () => {
+  const block = { height: 51873729, readAt: '2026-12-09T09:00:01.250Z' };
+  const r = await checkAgent('7', { ...deps(), registryBlock: async () => block });
+  assert.deepEqual(r.registryBlock, block);
+  assert.equal(r.verdict, 'pass');
+  assert.ok(Object.keys(r).indexOf('registryBlock') === Object.keys(r).indexOf('checkedAt') + 1, 'sits next to checkedAt in the JSON');
+  const failed = await checkAgent('7', { ...deps(), registryBlock: async () => { throw new Unavailable('registry MCP', 'mocked outage'); } });
+  assert.equal(failed.registryBlock, null);
+  assert.equal(failed.verdict, 'pass');
+  assert.equal((await checkAgent('7', deps())).registryBlock, null, 'no reader configured');
+  const none = await checkAgent('7', { ...deps({ agent: null }), registryBlock: async () => block });
+  assert.deepEqual(none.registryBlock, block, 'also on a not-found result');
+});
+
+test('registry block reader: asks network_status for testnet, reuses a read for 10 s with its own readAt, never caches a failure', async () => {
+  const { createRegistryBlockReader } = await import('../src/registry-block.ts');
+  let t = Date.parse('2026-12-09T09:00:00Z'), calls = 0, fail = false;
+  const seen: unknown[] = [];
+  const mcp = async (tool: string, args: Record<string, unknown>) => {
+    seen.push([tool, args]); calls++;
+    if (fail) throw new Unavailable('registry MCP', 'mocked outage');
+    return { network: 'testnet', latest_block_height: 100 + calls };
+  };
+  const read = createRegistryBlockReader(mcp, { now: () => t });
+  assert.deepEqual(await read(), { height: 101, readAt: '2026-12-09T09:00:00.000Z' });
+  assert.deepEqual(seen[0], ['network_status', { network: 'testnet' }]);
+  t += 9_000;
+  assert.deepEqual(await read(), { height: 101, readAt: '2026-12-09T09:00:00.000Z' });
+  assert.equal(calls, 1);
+  t += 2_000;
+  assert.deepEqual(await read(), { height: 102, readAt: '2026-12-09T09:00:11.000Z' });
+  t += 20_000; fail = true;
+  await assert.rejects(read(), Unavailable);
+  fail = false;
+  assert.equal((await read()).height, 104, 'a failure is retried at once');
+  const odd = createRegistryBlockReader(async () => ({ latest_block_height: 'x' }), { now: () => t });
+  await assert.rejects(odd(), /no block height/);
+});

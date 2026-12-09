@@ -111,7 +111,8 @@ async function run(agent,payTo){
   const sp=new URLSearchParams();if(payTo)sp.set('payTo',payTo);const ba=new URL(location.href).searchParams.get('baseAgent');if(ba)sp.set('baseAgent',ba);const q=sp.toString()?'?'+sp:'';
   let r;try{const res=await fetch('/check/'+encodeURIComponent(agent)+q);if(res.status===429){out.innerHTML='<p class="warning">'+BUSY+'</p>';return}r=await res.json().catch(()=>({}));if(!res.ok){out.innerHTML='<p class="fail">'+esc(r.error||('Lavra answered HTTP '+res.status))+'</p>';return}}catch(e){out.innerHTML='<p class="unknown">Lavra could not be reached. Check your connection and try again.</p>';return}
   let h='<h2><span class="v '+r.verdict+'">'+esc(label[r.verdict]||r.verdict)+'</span> '+esc(r.input)+'</h2>';
-  if(r.agent)h+='<p class="small muted">Agent '+esc(r.agent.tokenId)+' · <span class="mono">'+esc(r.agent.tokenAddress)+'</span> · owner <span class="mono">'+esc(r.agent.owner)+'</span> · checked '+esc(r.checkedAt)+'</p>';
+  if(r.agent)h+='<p class="small muted">Agent '+esc(r.agent.tokenId)+' · <span class="mono">'+esc(r.agent.tokenAddress)+'</span> · owner <span class="mono">'+esc(r.agent.owner)+'</span></p>';
+  h+='<p class="small muted">Checked '+esc(r.checkedAt)+' · '+(r.registryBlock?'registry block height '+esc(Number(r.registryBlock.height).toLocaleString('en-US'))+', read '+esc(r.registryBlock.readAt):'registry block height unavailable')+'</p>';
   if(r.crossChain)h+='<p class="small">Cross-chain match: <b>'+esc(r.crossChain.matchLevel)+'</b> for <span class="mono">'+esc(r.crossChain.evmAddress)+'</span></p>';
   const notes=r.checks.filter(c=>c.result!=='pass'&&c.result!=='not_applicable').map(c=>explain(c,r)).filter(Boolean);
   const uniq=[...new Set(notes)];notes.length=0;notes.push(...uniq);
