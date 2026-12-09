@@ -36,7 +36,12 @@ curl -s https://lavra.ajkadri.dev/check/99999                # fail, reasonCode 
 
 Or paste an agent into [/app](https://lavra.ajkadri.dev/app). Every check carries an evidence link; the on-chain side can be confirmed on CCDExplorer, e.g. [agent 1570's card anchoring](https://ccdexplorer.io/testnet/transaction/458f27f925f07097810e63bc502d02521dc0f0f180fd176fa5547f455c12c0f2) or the paid verdict below.
 
-Tested on token 2005, 9 Dec 2026: verdict pass at registryBlock 51875613.
+## Outside use
+
+- OpenTab: "9 Dec 2026: OpenTab ran Lavra /check/1494 (Meter) with payTo set to the address in Meter's live 402 → verdict pass, all four checks, registryBlock 51874714."
+- Accountable SetPay: "Tested by Mas Boy (masboyalexandria), Accountable SetPay, on token 2005, 9 Dec 2026: verdict pass at registryBlock 51875613. Their trace of the CAIP-form wallet bug led to the fix in 9de9f68."
+
+OpenTab's facilitator applies the same hard stop as our paying agent: it refuses any payTo that isn't the paid agent's registered wallet.
 
 ## Run it
 
