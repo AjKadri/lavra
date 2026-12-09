@@ -18,7 +18,7 @@ code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13p
 form{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}input{flex:1;min-width:240px;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg)}
 button{font:inherit;padding:10px 18px;border-radius:8px;border:0;background:var(--accent);color:#fff;cursor:pointer}
 .v{display:inline-block;font-weight:600;padding:2px 10px;border-radius:99px;border:1px solid currentColor;font-size:14px}
-.pass{color:var(--pass)}.pass-with-warnings,.warning{color:var(--warn)}.fail,.not_anchored{color:var(--fail)}.unknown{color:var(--unk)}
+.pass{color:var(--pass)}.pass-with-warnings,.warning{color:var(--warn)}.fail,.not_anchored{color:var(--fail)}.unknown{color:var(--unk)}.not_applicable{color:var(--muted)}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:8px 6px;border-top:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-weight:500}
 .ex a{margin-right:14px;white-space:nowrap}footer{margin-top:48px;color:var(--muted);font-size:14px}`;
 
@@ -63,7 +63,7 @@ ${headline}
 <div class="box"><h3>Verified owner</h3><p class="small">The card carries a valid Concordium Badge for this agent, not a copied one.</p></div>
 <div class="box"><h3>Not revoked</h3><p class="small">The agent is Active in the CIS-8004 registry.</p></div>
 <div class="box"><h3>Card integrity</h3><p class="small">The card served now hashes to what was anchored on chain. "No hash anchored" is reported separately.</p></div>
-<div class="box"><h3>Payment destination</h3><p class="small">The account you are about to pay is the agent's registered wallet. A mismatch is a warning.</p></div>
+<div class="box"><h3>Payment destination</h3><p class="small">The account you are about to pay is the agent's registered wallet. A mismatch is a warning. Without <code>payTo</code> it is reported as not applicable.</p></div>
 <div class="box"><h3>Cross-chain</h3><p class="small">An EVM key resolves through CIS-8 to a Concordium owner, and must control the Base agent.</p></div>
 <div class="box"><h3>Second opinion</h3><p class="small">What vet402 knows about the seller's past deliveries, credited to vet402.</p></div>
 </div>
@@ -113,7 +113,7 @@ async function run(agent,payTo){
   let h='<h2><span class="v '+r.verdict+'">'+esc(label[r.verdict]||r.verdict)+'</span> '+esc(r.input)+'</h2>';
   if(r.agent)h+='<p class="small muted">Agent '+esc(r.agent.tokenId)+' · <span class="mono">'+esc(r.agent.tokenAddress)+'</span> · owner <span class="mono">'+esc(r.agent.owner)+'</span> · checked '+esc(r.checkedAt)+'</p>';
   if(r.crossChain)h+='<p class="small">Cross-chain match: <b>'+esc(r.crossChain.matchLevel)+'</b> for <span class="mono">'+esc(r.crossChain.evmAddress)+'</span></p>';
-  const notes=r.checks.filter(c=>c.result!=='pass').map(c=>explain(c,r)).filter(Boolean);
+  const notes=r.checks.filter(c=>c.result!=='pass'&&c.result!=='not_applicable').map(c=>explain(c,r)).filter(Boolean);
   const uniq=[...new Set(notes)];notes.length=0;notes.push(...uniq);
   if(notes.length&&r.verdict!=='fail')h+='<div class="box"><b>'+(r.verdict==='unknown'?'Why this is unknown':'What the warnings mean')+'</b>'+notes.map(n=>'<p class="small">'+esc(n)+'</p>').join('')+'<p class="small muted">Unknown is never treated as a pass: an agent that pays on Lavra\\'s word should not pay on an unknown.</p></div>';
   h+='<table><tr><th>Check</th><th>Result</th><th>Reason</th><th></th></tr>'+r.checks.map(c=>'<tr><td>'+esc(c.id.replace(/_/g,' '))+'</td><td class="'+c.result+'"><b>'+esc(c.result.replace('_',' '))+'</b></td><td>'+esc(c.reason)+'</td><td>'+link(c.evidence)+'</td></tr>').join('')+'</table>';

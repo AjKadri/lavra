@@ -1,0 +1,33 @@
+// Runs the /app page script against a stub page and reads what it renders. No browser needed.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { appPage } from '../src/web.ts';
+
+/** Renders /app?agent=… for the given /check reply and returns the HTML the script wrote to #out. */
+async function render(report: unknown, status = 200): Promise<string> {
+  const js = appPage().split('<script>')[1].split('</script>')[0];
+  const els: Record<string, { innerHTML: string; value: string; addEventListener(): void; remove(): void }> = {};
+  const document = { querySelector: (sel: string) => (els[sel] ??= { innerHTML: '', value: '', addEventListener() {}, remove() {} }) };
+  const location = { href: 'https://lavra.example/app?agent=7' };
+  const fetchStub = async (url: string) => (url.startsWith('/check/')
+    ? { status, ok: status === 200, json: async () => report }
+    : { status: 200, ok: true, json: async () => ({}) });
+  new Function('document', 'location', 'fetch', 'history', js)(document, location, fetchStub, { pushState() {} });
+  await new Promise((r) => setTimeout(r, 30));
+  return els['#out'].innerHTML;
+}
+
+const base = { network: 'testnet', input: '7', checkedAt: '2026-12-09T09:00:00.000Z' };
+const check = (id: string, result: string, reason: string) => ({ id, result, reason, evidence: null });
+const agent = { tokenId: '7', tokenAddress: 'AAAAAAAAAAAAAAAAAAAAA', owner: 'owner', wallet: null, cardSha256: 'aa' };
+
+test('a not_applicable payment check is shown as not applicable, not as a payment warning', async () => {
+  const html = await render({ ...base, verdict: 'pass', agent, checks: [
+    check('verified_owner', 'pass', 'ok'), check('active', 'pass', 'ok'), check('card_integrity', 'pass', 'ok'),
+    check('payment_destination', 'not_applicable', 'no payTo given; pass ?payTo=<account> to compare it with the registered wallet'),
+  ] });
+  assert.match(html, /payment destination/);
+  assert.match(html, /not applicable/);
+  assert.match(html, /no payTo given; pass \?payTo=&lt;account&gt; to compare it with the registered wallet/);
+  assert.doesNotMatch(html, /payment redirection|What the warnings mean|not the wallet this agent registered/);
+});

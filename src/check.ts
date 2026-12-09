@@ -130,7 +130,7 @@ async function checkToken(tokenId: string, deps: Deps, report: Report, payTo?: s
   const owner = badgeCheck(agent, card, badge);
   if (badgeError) owner.reason = badgeError;
   report.checks.push(owner, status, cardCheck(agent, card));
-  if (payTo !== undefined) report.checks.push(paymentCheck(agent, payTo));
+  report.checks.push(paymentCheck(agent, payTo));
   return agent;
 }
 

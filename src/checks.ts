@@ -48,11 +48,13 @@ export function badgeCheck(a: AgentRecord, card: CardFetch | null, badge: any): 
 }
 
 /**
- * Check 4: does the money go to the wallet the agent registered? Run only when the caller says where it is
- * about to pay. A mismatch is a warning, not a failure: some honest sellers collect on another account.
+ * Check 4: does the money go to the wallet the agent registered? Always reported, so a caller can see the check exists:
+ * without payTo it is `not_applicable` and never changes the verdict. A mismatch is a warning, not a failure:
+ * some honest sellers collect on another account.
  */
-export function paymentCheck(a: AgentRecord, payTo: string): Check {
+export function paymentCheck(a: AgentRecord, payTo?: string): Check {
   const id = 'payment_destination';
+  if (payTo === undefined) return { id, result: 'not_applicable', reason: 'no payTo given; pass ?payTo=<account> to compare it with the registered wallet', evidence: null };
   const evidence = explorer.account(payTo);
   const wallet = a.agent_wallet ?? null;
   if (!wallet) return { id, result: 'warning', reason: `possible payment redirection: payTo ${payTo} cannot be compared, the agent has no registered wallet on chain`, evidence };
@@ -60,8 +62,9 @@ export function paymentCheck(a: AgentRecord, payTo: string): Check {
   return { id, result: 'pass', reason: `payTo ${payTo} is the agent's registered wallet`, evidence };
 }
 
-/** Any failure wins; otherwise anything not proven is unknown. `not_anchored` is a failure to verify. */
-export function verdictOf(checks: Check[]): Verdict {
+/** Any failure wins; otherwise anything not proven is unknown. `not_anchored` is a failure to verify. `not_applicable` is ignored. */
+export function verdictOf(all: Check[]): Verdict {
+  const checks = all.filter((c) => c.result !== 'not_applicable');
   if (checks.some((c) => c.result === 'fail' || c.result === 'not_anchored')) return 'fail';
   if (checks.length === 0 || checks.some((c) => c.result !== 'pass' && c.result !== 'warning')) return 'unknown';
   return checks.some((c) => c.result === 'warning') ? 'pass-with-warnings' : 'pass';

@@ -43,10 +43,10 @@ function deps(m: Mock = {}): Deps {
 }
 const result = (r: Awaited<ReturnType<typeof checkAgent>>, id: string) => r.checks.find((c) => c.id === id)?.result;
 
-test('healthy agent passes all three checks', async () => {
+test('healthy agent passes all three checks (payment destination is reported as not applicable)', async () => {
   const r = await checkAgent('7', deps());
   assert.equal(r.verdict, 'pass');
-  assert.deepEqual(r.checks.map((c) => c.result), ['pass', 'pass', 'pass']);
+  assert.deepEqual(r.checks.map((c) => c.result), ['pass', 'pass', 'pass', 'not_applicable']);
 });
 
 for (const [name, mock] of [
@@ -88,10 +88,10 @@ test('revoked, mismatch, missing card, no hash anchored, no agent_uri are all fa
   assert.equal(result(await checkAgent('7', deps({ agent: { ...agent, status: 'Revoked' } })), 'active'), 'fail');
   const mismatch = await checkAgent('7', deps({ agent: { ...agent, metadata_hash_hex: '00'.repeat(32) } }));
   assert.equal(result(mismatch, 'card_integrity'), 'fail');
-  assert.match(mismatch.checks.at(-1)!.reason, /mismatch/);
+  assert.match(mismatch.checks.find((c) => c.id === 'card_integrity')!.reason, /mismatch/);
   const missing = await checkAgent('7', deps({ card: { kind: 'missing', reason: 'card URL returned HTTP 404' } }));
   assert.equal(missing.verdict, 'fail');
-  assert.match(missing.checks.at(-1)!.reason, /404/);
+  assert.match(missing.checks.find((c) => c.id === 'card_integrity')!.reason, /404/);
   const unanchored = await checkAgent('7', deps({ agent: { ...agent, metadata_hash_hex: null } }));
   assert.equal(result(unanchored, 'card_integrity'), 'not_anchored');
   assert.equal(unanchored.verdict, 'fail');
@@ -189,8 +189,23 @@ test('a warning never hides a failure or an unknown', async () => {
   assert.equal((await checkAgent('7', deps({ agent: withWallet, down: ['card'] }), { payTo: OTHER })).verdict, 'unknown');
 });
 
-test('without payTo there is no payment check', async () => {
-  assert.equal(result(await checkAgent('7', deps({ agent: withWallet })), 'payment_destination'), undefined);
+test('without payTo the payment check is still reported, as not_applicable, and does not change the verdict', async () => {
+  const r = await checkAgent('7', deps({ agent: withWallet }));
+  const c = r.checks.find((x) => x.id === 'payment_destination')!;
+  assert.equal(c.result, 'not_applicable');
+  assert.equal(c.reason, 'no payTo given; pass ?payTo=<account> to compare it with the registered wallet');
+  assert.equal(c.evidence, null);
+  assert.equal(r.verdict, 'pass');
+});
+
+test('not_applicable is ignored by the verdict: a failure still fails and an unknown stays unknown', async () => {
+  const { verdictOf, paymentCheck } = await import('../src/checks.ts');
+  const na = paymentCheck(agent);
+  const c = (result: any) => ({ id: 'active' as const, result, reason: '', evidence: null });
+  assert.equal(verdictOf([c('pass'), na]), 'pass');
+  assert.equal(verdictOf([c('fail'), na]), 'fail');
+  assert.equal(verdictOf([c('unknown'), na]), 'unknown');
+  assert.equal(verdictOf([na]), 'unknown', 'nothing proven is never a pass');
 });
 
 test('a malformed payTo is bad input', async () => {

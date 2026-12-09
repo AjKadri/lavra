@@ -24,6 +24,7 @@ for (const id of ['1549', '1566']) {
     const r = await checkAgent(id, deps);
     t.diagnostic(`${r.verdict}: ${r.checks.map((c) => c.id).join(', ')}`);
     assert.equal(r.verdict, 'pass');
-    assert.equal(r.checks.length, 3);
+    assert.equal(r.checks.length, 4);
+    assert.equal(r.checks.find((c) => c.id === 'payment_destination')?.result, 'not_applicable');
   });
 }

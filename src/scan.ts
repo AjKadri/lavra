@@ -41,7 +41,7 @@ export function namesOwnAddress(c: Check): boolean {
 export function reasonsOf(checks: Check[]): string[] {
   const out: string[] = [];
   for (const c of checks) {
-    if (c.result === 'pass') continue;
+    if (c.result === 'pass' || c.result === 'not_applicable') continue;
     const r = c.reason;
     let label = `${c.id}: ${c.result}`;
     if (c.id === 'card_integrity') {
@@ -124,7 +124,7 @@ export async function runScan(db: DatabaseSync, deps: Deps, opts: ScanOptions = 
           report = await once(id);
         }
         const status = report.checks.find((c) => c.id === 'active')?.reason.replace('on-chain status is ', '') ?? null;
-        insert.run(scanId, id, report.verdict, status, report.agent?.cardSha256 ?? null, JSON.stringify(reasonsOf(report.checks)), report.checkedAt, JSON.stringify(report.checks.filter((c) => c.result !== 'pass')));
+        insert.run(scanId, id, report.verdict, status, report.agent?.cardSha256 ?? null, JSON.stringify(reasonsOf(report.checks)), report.checkedAt, JSON.stringify(report.checks.filter((c) => c.result !== 'pass' && c.result !== 'not_applicable')));
         if (++done % 100 === 0) log(`scan ${scanId}: ${done}/${ids.length}`);
       }
     };

@@ -55,6 +55,10 @@ test('reasons are short labels, one per problem', () => {
   ]), ['card changed since anchoring (hash mismatch)', 'badge names a different token address', 'revoked', 'no card hash anchored on chain']);
 });
 
+test('a payment check that was not applicable is not a reason', () => {
+  assert.deepEqual(reasonsOf([{ id: 'payment_destination', result: 'not_applicable', reason: 'no payTo given; pass ?payTo=<account> to compare it with the registered wallet', evidence: null }]), []);
+});
+
 test('an agent that is unknown because a dependency failed is asked again', async () => {
   const db = new DatabaseSync(':memory:');
   let calls = 0;
