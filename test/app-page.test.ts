@@ -42,3 +42,15 @@ test('an old reply without a block height still renders, and says the height is 
   assert.match(await render({ ...base, verdict: 'pass', agent, checks: [check('active', 'pass', 'ok')] }), /registry block height unavailable/);
   assert.match(await render({ ...base, verdict: 'pass', agent, registryBlock: null, checks: [check('active', 'pass', 'ok')] }), /registry block height unavailable/);
 });
+
+test('not found: the page says so plainly and the verdict stays fail', async () => {
+  const html = await render({ ...base, input: '99999', verdict: 'fail', reasonCode: 'not_found', registryBlock: null,
+    checks: [{ id: 'agent_exists', result: 'fail', reasonCode: 'not_found', reason: 'no agent with token id 99999 in the testnet CIS-8004 registry', evidence: null }] });
+  assert.match(html, /No agent with this id on Concordium testnet; check for a typo\./);
+  assert.match(html, /class="v fail">fail/);
+});
+
+test('an agent that exists never shows the not-found message', async () => {
+  const html = await render({ ...base, verdict: 'fail', agent, checks: [check('active', 'fail', 'on-chain status is Revoked')] });
+  assert.doesNotMatch(html, /check for a typo/);
+});

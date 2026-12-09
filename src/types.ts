@@ -6,10 +6,14 @@ export type Verdict = 'pass' | 'pass-with-warnings' | 'fail' | 'unknown';
  */
 export type CheckResult = 'pass' | 'warning' | 'fail' | 'unknown' | 'not_anchored' | 'not_applicable';
 
+/** A machine-readable cause, so a client need not parse `reason`. Only set where a client has asked for one. */
+export type ReasonCode = 'not_found';
+
 export interface Check {
   id: 'agent_exists' | 'verified_owner' | 'active' | 'card_integrity' | 'resolution' | 'cis8_binding' | 'base_agent_ownership' | 'payment_destination' | 'second_opinion';
   result: CheckResult;
   reason: string;
+  reasonCode?: ReasonCode;
   evidence: string | null;
 }
 
@@ -41,6 +45,8 @@ export interface Report {
   checkedAt: string;
   /** The registry node's latest block height just around the check, and when it was read. null if it could not be read. */
   registryBlock?: RegistryBlock | null;
+  /** `not_found`: no agent has this token id. The verdict is still `fail`: never pay it. */
+  reasonCode?: ReasonCode;
   network: 'testnet';
   input: string;
   agent?: { tokenId: string; tokenAddress: string; owner: string; wallet: string | null; cardSha256: string | null };

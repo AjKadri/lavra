@@ -120,7 +120,8 @@ async function readAgent(tokenId: string, deps: Deps): Promise<AgentRecord | nul
 async function checkToken(tokenId: string, deps: Deps, report: Report, payTo?: string): Promise<AgentRecord | null> {
   const agent = await readAgent(tokenId, deps);
   if (!agent) {
-    report.checks.push({ id: 'agent_exists', result: 'fail', reason: `no agent with token id ${tokenId} in the testnet CIS-8004 registry`, evidence: explorer.registry });
+    report.checks.push({ id: 'agent_exists', result: 'fail', reasonCode: 'not_found', reason: `no agent with token id ${tokenId} in the testnet CIS-8004 registry`, evidence: explorer.registry });
+    report.reasonCode = 'not_found';
     return null;
   }
   report.agent = { tokenId, tokenAddress: agent.token_address, owner: agent.owner_account, wallet: agent.agent_wallet ?? null, cardSha256: null };

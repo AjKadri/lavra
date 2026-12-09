@@ -114,6 +114,7 @@ async function run(agent,payTo){
   if(r.agent)h+='<p class="small muted">Agent '+esc(r.agent.tokenId)+' · <span class="mono">'+esc(r.agent.tokenAddress)+'</span> · owner <span class="mono">'+esc(r.agent.owner)+'</span></p>';
   h+='<p class="small muted">Checked '+esc(r.checkedAt)+' · '+(r.registryBlock?'registry block height '+esc(Number(r.registryBlock.height).toLocaleString('en-US'))+', read '+esc(r.registryBlock.readAt):'registry block height unavailable')+'</p>';
   if(r.crossChain)h+='<p class="small">Cross-chain match: <b>'+esc(r.crossChain.matchLevel)+'</b> for <span class="mono">'+esc(r.crossChain.evmAddress)+'</span></p>';
+  if(r.reasonCode==='not_found')h+='<div class="box"><b>Not found</b><p class="small">No agent with this id on Concordium testnet; check for a typo.</p><p class="small muted">The verdict is still fail: do not pay an agent that does not exist.</p></div>';
   const notes=r.checks.filter(c=>c.result!=='pass'&&c.result!=='not_applicable').map(c=>explain(c,r)).filter(Boolean);
   const uniq=[...new Set(notes)];notes.length=0;notes.push(...uniq);
   if(notes.length&&r.verdict!=='fail')h+='<div class="box"><b>'+(r.verdict==='unknown'?'Why this is unknown':'What the warnings mean')+'</b>'+notes.map(n=>'<p class="small">'+esc(n)+'</p>').join('')+'<p class="small muted">Unknown is never treated as a pass: an agent that pays on Lavra\\'s word should not pay on an unknown.</p></div>';

@@ -2,7 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { once } from 'node:events';
 import { checkAgent, type Deps } from '../src/check.ts';
+import { createApp } from '../src/server.ts';
 import { createCardFetcher, isPublicAddress, type CardFetch } from '../src/card.ts';
 import { createMcp } from '../src/mcp.ts';
 import { Unavailable, BadInput } from '../src/errors.ts';
@@ -262,4 +264,33 @@ test('registry block reader: asks network_status for testnet, reuses a read for 
   assert.equal((await read()).height, 104, 'a failure is retried at once');
   const odd = createRegistryBlockReader(async () => ({ latest_block_height: 'x' }), { now: () => t });
   await assert.rejects(odd(), /no block height/);
+});
+
+test('a token id that is not in the registry fails with reasonCode not_found; other failures carry no code', async () => {
+  const r = await checkAgent('99999', deps({ agent: null }));
+  assert.equal(r.verdict, 'fail');
+  assert.equal(r.reasonCode, 'not_found');
+  const c = r.checks.find((x) => x.id === 'agent_exists')!;
+  assert.equal(c.result, 'fail');
+  assert.equal(c.reasonCode, 'not_found');
+  assert.match(c.reason, /no agent with token id 99999 in the testnet CIS-8004 registry/);
+  assert.equal(r.agent, undefined);
+  const revoked = await checkAgent('7', deps({ agent: { ...agent, status: 'Revoked' } }));
+  assert.equal(revoked.verdict, 'fail');
+  assert.equal(revoked.reasonCode, undefined);
+  const outage = await checkAgent('7', deps({ down: ['agent_of'] }));
+  assert.equal(outage.verdict, 'unknown', 'a registry outage is not "not found"');
+  assert.equal(outage.reasonCode, undefined);
+});
+
+test('/check for an unknown token answers 200 with verdict fail and reasonCode not_found', async () => {
+  const app = createApp({ ...deps({ agent: null }) }, () => deps({ agent: null }), { perMinute: 0 });
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  try {
+    const body: any = await (await fetch(`http://127.0.0.1:${(server.address() as { port: number }).port}/check/99999`)).json();
+    assert.equal(body.verdict, 'fail');
+    assert.equal(body.reasonCode, 'not_found');
+    assert.equal(body.checks[0].reasonCode, 'not_found');
+  } finally { server.close(); }
 });
