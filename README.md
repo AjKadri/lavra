@@ -15,11 +15,13 @@ Built by AJ Sidemen for the Concordium Trusted Agents Hackathon. **Testnet only.
 | `verified_owner` | the card has no valid Concordium Badge, or carries another agent's badge |
 | `active` | the agent is revoked |
 | `card_integrity` | the served card's SHA-256 differs from the on-chain hash, the card is gone, or no hash is anchored |
-| `payment_destination` | (warning) `payTo` is not the agent's registered wallet |
+| `payment_destination` | (warning) `payTo` is not the agent's registered wallet. Always listed: `not_applicable` (and ignored by the verdict) when no `payTo` is given |
 | `second_opinion` | (on request) what [vet402](https://vet402-concordium.fly.dev) has on this seller, credited to vet402 |
 | `cis8_binding`, `base_agent_ownership` | (EVM address input) no Concordium owner is linked to the key, or the key does not control the Base agent |
 
 A dependency that is down or slow gives `unknown`, never `pass`.
+
+Every `/check` reply also carries `checkedAt` and, next to it, `registryBlock`: `{ "height", "readAt" }`, the registry node's latest block height read around the check (`null` if it could not be read; it never changes a verdict). A token id that is not in the registry is `fail` with `"reasonCode": "not_found"`, never a pass. Fields are only ever added, so older clients keep working.
 
 ## Run it
 
