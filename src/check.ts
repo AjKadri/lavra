@@ -2,13 +2,13 @@ import { type CardFetch, createCardFetcher, type FetchCard } from './card.ts';
 import { createCis8Reader, evmAddressOf, type ListRegistrations } from './cis8.ts';
 import { createEvmRegistry, type EvmRegistry } from './base.ts';
 import { activeCheck, badgeCheck, cardCheck, paymentCheck, verdictOf } from './checks.ts';
-import { CIS8, CIS8004, EVM_CHAINS, explorer, INDEXER_URL, NETWORK } from './config.ts';
+import { CIS8, CIS8004, EVM_CHAINS, explorer, INDEXER_URL, NETWORK, CAIP2 } from './config.ts';
 import { BadInput, Unavailable } from './errors.ts';
 import type { SecondOpinion } from './second-opinion.ts';
 import { VET402 } from './second-opinion.ts';
 import { createMcp, type McpCall } from './mcp.ts';
 import { createRegistryBlockReader, type ReadRegistryBlock } from './registry-block.ts';
-import { type AgentRef, parseRef } from './refs.ts';
+import { type AgentRef, parseRef, bareAccount } from './refs.ts';
 import type { AgentRecord, Check, CrossChain, Report } from './types.ts';
 
 export interface Deps {
@@ -42,20 +42,19 @@ export interface CheckOptions {
   mayBuy?: boolean;
 }
 
-const ACCOUNT = /^[1-9A-HJ-NP-Za-km-z]{50}$/;
-
 /** One verdict for one agent. Throws BadInput for references we cannot interpret; never throws for outages. */
 export async function checkAgent(input: string, deps: Deps, options: CheckOptions = {}): Promise<Report> {
   const ref = parseRef(input, options);
-  if (options.payTo !== undefined && !ACCOUNT.test(options.payTo)) throw new BadInput('payTo must be a Concordium account address');
+  const payTo = options.payTo === undefined ? undefined : bareAccount(options.payTo);
+  if (payTo === null) throw new BadInput(`payTo must be a Concordium testnet account address, bare or as ${CAIP2}:<address>`);
   const report: Report = { verdict: 'unknown', checks: [], checkedAt: new Date().toISOString(), registryBlock: null, network: NETWORK, input };
   // Read alongside the checks; if it fails the report says null. It never changes a verdict.
   const block = (deps.registryBlock?.() ?? Promise.resolve(null)).catch(() => null);
   try {
-    if (ref.kind === 'evm') await checkEvm(ref, deps, report, options.payTo);
+    if (ref.kind === 'evm') await checkEvm(ref, deps, report, payTo);
     else {
       const tokenId = await resolveTokenId(ref, deps, report);
-      if (tokenId !== null) await checkToken(tokenId, deps, report, options.payTo);
+      if (tokenId !== null) await checkToken(tokenId, deps, report, payTo);
     }
     report.verdict = verdictOf(report.checks);
   } catch (e) {

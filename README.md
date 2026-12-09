@@ -15,7 +15,7 @@ Built by AJ Sidemen for the Concordium Trusted Agents Hackathon. **Testnet only.
 | `verified_owner` | the card has no valid Concordium Badge, or carries another agent's badge |
 | `active` | the agent is revoked |
 | `card_integrity` | the served card's SHA-256 differs from the on-chain hash, the card is gone, or no hash is anchored |
-| `payment_destination` | (warning) `payTo` is not the agent's registered wallet. Always listed: `not_applicable` (and ignored by the verdict) when no `payTo` is given |
+| `payment_destination` | (warning) `payTo` is not the agent's registered wallet (`agentWallet`); the checker only warns, while our paying agent refuses a mismatch unless the owner pinned that address. `payTo` may be a bare address or `ccd:<testnet chain id>:<address>`. Always listed: `not_applicable` (and ignored by the verdict) when no `payTo` is given |
 | `second_opinion` | (on request) what [vet402](https://vet402-concordium.fly.dev) has on this seller, credited to vet402 |
 | `cis8_binding`, `base_agent_ownership` | (EVM address input) no Concordium owner is linked to the key, or the key does not control the Base agent |
 
@@ -35,6 +35,8 @@ curl -s https://lavra.ajkadri.dev/check/99999                # fail, reasonCode 
 ```
 
 Or paste an agent into [/app](https://lavra.ajkadri.dev/app). Every check carries an evidence link; the on-chain side can be confirmed on CCDExplorer, e.g. [agent 1570's card anchoring](https://ccdexplorer.io/testnet/transaction/458f27f925f07097810e63bc502d02521dc0f0f180fd176fa5547f455c12c0f2) or the paid verdict below.
+
+Tested on token 2005, 9 Dec 2026: verdict pass at registryBlock 51875613.
 
 ## Run it
 

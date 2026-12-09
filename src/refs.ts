@@ -11,6 +11,15 @@ const B58 = '[1-9A-HJ-NP-Za-km-z]';
 const TOKEN = new RegExp(`^${B58}{15,40}$`);
 const ACCOUNT = new RegExp(`^${B58}{50}$`);
 
+/**
+ * A payTo or wallet as a bare account address. Accepts the CAIP-10 form agent cards publish (ccd:<testnet chain id>:<address>).
+ * Returns null for anything else, including another chain.
+ */
+export function bareAccount(s: string): string | null {
+  const bare = s.startsWith(`${CAIP2}:`) ? s.slice(CAIP2.length + 1) : s;
+  return ACCOUNT.test(bare) ? bare : null;
+}
+
 /** Accepts a badge/token address (bare or CAIP-19), token id, did:ccd account, account, or EVM address. */
 export function parseRef(input: string, { baseAgentId, chainId = DEFAULT_EVM_CHAIN }: { baseAgentId?: string; chainId?: number } = {}): AgentRef {
   const s = input.trim();

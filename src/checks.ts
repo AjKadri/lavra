@@ -1,4 +1,5 @@
 /** The three M1 checks and the payment destination check. Pure functions over what was read, so every branch is testable. */
+import { bareAccount } from './refs.ts';
 import type { CardFetch } from './card.ts';
 import { explorer, NETWORK, REST_URL } from './config.ts';
 import type { AgentRecord, Check, Verdict } from './types.ts';
@@ -56,10 +57,10 @@ export function paymentCheck(a: AgentRecord, payTo?: string): Check {
   const id = 'payment_destination';
   if (payTo === undefined) return { id, result: 'not_applicable', reason: 'no payTo given; pass ?payTo=<account> to compare it with the registered wallet', evidence: null };
   const evidence = explorer.account(payTo);
-  const wallet = a.agent_wallet ?? null;
-  if (!wallet) return { id, result: 'warning', reason: `possible payment redirection: payTo ${payTo} cannot be compared, the agent has no registered wallet on chain`, evidence };
-  if (wallet !== payTo) return { id, result: 'warning', reason: `possible payment redirection: payTo ${payTo} is not the agent's registered wallet ${wallet}`, evidence };
-  return { id, result: 'pass', reason: `payTo ${payTo} is the agent's registered wallet`, evidence };
+  const wallet = a.agent_wallet ? bareAccount(a.agent_wallet) ?? a.agent_wallet : null;
+  if (!wallet) return { id, result: 'warning', reason: `possible payment redirection: payTo ${payTo} cannot be compared, the agent has no registered wallet (agentWallet) on chain`, evidence };
+  if (wallet !== payTo) return { id, result: 'warning', reason: `possible payment redirection: payTo ${payTo} is not the agent's registered wallet ${wallet} (compared with agentWallet)`, evidence };
+  return { id, result: 'pass', reason: `payTo ${payTo} matches the agent's registered wallet (agentWallet)`, evidence };
 }
 
 /** Any failure wins; otherwise anything not proven is unknown. `not_anchored` is a failure to verify. `not_applicable` is ignored. */
