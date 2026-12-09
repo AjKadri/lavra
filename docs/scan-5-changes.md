@@ -22,7 +22,7 @@ Source: https://lavra.ajkadri.dev/scan.json. 2,027 -> 2,102 agents. Scan 5: 801 
 ## Not captured by the diff
 Status changes (e.g. Active -> Revoked): none listed.
 
-**Agent 1549: card disappeared.** In scan 3 it passed. Its card URL now returns HTTP 404, so [/check/1549](https://lavra.ajkadri.dev/check/1549) fails on `card_integrity`. The scan diff tracks hash changes only, so it did not list this one; it was added by hand. Going from reachable to 404 is a real observed change and the diff should count it (roadmap).
+**Agent 1549: card disappeared.** 1549 passed Lavra's checks on 29 Nov. Its card URL now returns HTTP 404, so [/check/1549](https://lavra.ajkadri.dev/check/1549) fails on `card_integrity`. The scan diff tracks hash changes only, so it did not list this one; it was added by hand. Going from reachable to 404 is a real observed change and the diff should count it (roadmap).
 
 ## Scan 5 fails by main reason (sum 1,239)
 - revoked: 407
