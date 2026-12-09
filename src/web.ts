@@ -83,7 +83,7 @@ export const EXAMPLES: [string, string][] = [
   ['1515', 'revoked: fail'],
   ['1454', "carries another agent's badge: fail"],
   ['1480?payTo=34hyqL9dYjS1rnLfacRKVFPTZouPACo2waETtVqiVjFuRDpFJc', 'pays to another account: pass with warnings'],
-  ['0xc432253393c5DD8DE7912B91a91F1538b0b2a86a', 'an EVM key linked through CIS-8'],
+  ['0xe4c8e62215f68C0130671fD2b422fb4A9509C291?baseAgent=11158', 'Watchtower: a Base agent linked through CIS-8'],
 ];
 const exampleHref = (ref: string) => { const [agent, query] = ref.split('?'); return `/app?agent=${encodeURIComponent(agent)}${query ? `&${query}` : ''}`; };
 const short = (ref: string) => { const a = ref.split('?')[0]; return a.length > 12 ? a.slice(0, 10) + '…' : a; };
@@ -135,7 +135,7 @@ ${headline || '<p class="muted">The first registry scan has not finished yet.</p
 </div>
 <p class="small muted">Anything that is down or too slow gives <b>unknown</b>, never pass.</p>
 <h2>Who uses it</h2>
-<p>Our own server-monitoring agent, Hermes, checks every agent with Lavra before buying from it, refuses the failing ones with their reasons, and pays the rest over x402 under hard spending caps. Its payment code is public: <a href="https://github.com/AjKadri/lavra-hermes-pay">lavra-hermes-pay</a>.</p>
+<p>Our own server-monitoring agent, Hermes, checks every agent with Lavra before buying from it, refuses the failing ones with their reasons, and pays a seller that passes over x402 under hard spending caps. Its payment code is public: <a href="https://github.com/AjKadri/lavra-hermes-pay">lavra-hermes-pay</a>.</p>
 <h2>Use it from code</h2>
 <p><code>GET ${SITE}/check/1566</code> returns JSON. Add <code>?payTo=&lt;account&gt;</code> before paying. Free, limited to 30 checks a minute per client.</p>`, '', { nav: 'about' });
 }
