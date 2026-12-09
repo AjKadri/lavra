@@ -24,14 +24,14 @@ async function expect(ref: string, verdict: string, checks: Record<string, strin
 }
 const ALL_PASS = { verified_owner: 'pass', active: 'pass', card_integrity: 'pass' };
 
-test('pass: 1549', async () => { await expect('1549', 'pass', ALL_PASS); });
+test('pass: 1560', async () => { await expect('1560', 'pass', ALL_PASS); });
 test('pass: 1566', async () => { await expect('1566', 'pass', ALL_PASS); });
 // 1557 was the M1 mismatch case; its owner re-anchored the card on 30 Nov 2026 (tx 3e6f3254…), so it passes now.
 test('fail, card mismatch: 1486', async () => assert.match(reason(await expect('1486', 'fail', { card_integrity: 'fail', active: 'pass' }), 'card_integrity'), /mismatch/));
 test('fail, card 404: 1552', async () => assert.match(reason(await expect('1552', 'fail', { card_integrity: 'fail' }), 'card_integrity'), /404/));
 test('fail, revoked: 1548', async () => { await expect('1548', 'fail', { active: 'fail' }); });
 test('fail, no badge: 1561', async () => assert.match(reason(await expect('1561', 'fail', { verified_owner: 'fail', card_integrity: 'pass' }), 'verified_owner'), /no Concordium badge/));
-test('distinct "no hash anchored": 1550', async () => { await expect('1550', 'fail', { card_integrity: 'not_anchored', verified_owner: 'pass', active: 'pass' }); });
+test('distinct "no hash anchored": 1545', async () => { await expect('1545', 'fail', { card_integrity: 'not_anchored', verified_owner: 'fail', active: 'pass' }); });
 test('nonexistent token id: 9999999', async () => assert.match(reason(await expect('9999999', 'fail', { agent_exists: 'fail' }), 'agent_exists'), /no agent/));
 test('copied badge: 1454 serves the badge of 1224', async () => {
   const r = await expect('1454', 'fail', { verified_owner: 'fail', active: 'pass', card_integrity: 'pass' });
@@ -55,7 +55,7 @@ test('EVM key claimed as a real Base agent it does not own -> fail', async () =>
 });
 
 test('other input forms: token address, CAIP-19, did:ccd account', async () => {
-  for (const ref of ['JyP9U8ewSjxyopPwq3PKf', 'ccd:4221332d34e1694168c2a0c0b3fd0f27/cis-2:JyP9U8ewSjxyopPwq3PKf']) await expect(ref, 'pass', ALL_PASS);
+  for (const ref of ['JyP9UTG8HBSkuwSCgsUGy', 'ccd:4221332d34e1694168c2a0c0b3fd0f27/cis-2:JyP9UTG8HBSkuwSCgsUGy']) await expect(ref, 'pass', ALL_PASS);
   const r = await run('did:ccd:testnet:acc:36kPRW68sAnUx9HV949dTWNydj3dZSnMeE3aFZgFw54LQGGRUh'); show(r);
   assert.ok(r.agent?.tokenId === '1566' || /owns \d+ agents/.test(r.checks[0].reason));
 });
@@ -67,7 +67,7 @@ test('dependency outage -> unknown, never pass (real pipeline, broken endpoints)
     ['card fetch timing out', { ...liveDeps(), fetchCard: createCardFetcher({ timeoutMs: 1 }) }],
   ];
   for (const [name, broken] of cases) {
-    const r = await checkAgent('1549', broken); console.log(`    [${name}]`); show(r);
+    const r = await checkAgent('1560', broken); console.log(`    [${name}]`); show(r);
     assert.equal(r.verdict, 'unknown', name);
   }
 });
@@ -87,7 +87,7 @@ test('REST: /health, /check/:agentRef and bad input', async () => {
 
 test('CLI: lavra check, with exit codes', () => {
   const bin = new URL('../../bin/lavra.js', import.meta.url).pathname;
-  assert.match(execFileSync(bin, ['check', '1549'], { encoding: 'utf8' }), /^PASS {2}1549/);
+  assert.match(execFileSync(bin, ['check', '1560'], { encoding: 'utf8' }), /^PASS {2}1560/);
   assert.equal(spawnSync(bin, ['check', '1486']).status, 1);
   assert.equal(spawnSync(bin, ['check', 'nonsense!']).status, 64);
 });

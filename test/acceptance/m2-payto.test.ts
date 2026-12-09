@@ -19,7 +19,7 @@ for (const [name, id, payTo] of sellers) {
   });
 }
 
-for (const id of ['1549', '1566']) {
+for (const id of ['1560', '1566']) {
   test(`${id} is unaffected`, async (t) => {
     const r = await checkAgent(id, deps);
     t.diagnostic(`${r.verdict}: ${r.checks.map((c) => c.id).join(', ')}`);
